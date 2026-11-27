@@ -15,7 +15,9 @@ export async function GET(request: Request) {
   const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
   if (!profile) await db.insert(profiles).values({ id: crypto.randomUUID(), userId, slug: null, displayName: "Alex Santos", role: "Peer Adviser", bio: "Peer Adviser for tutoring sessions at the Center for Student Advising.", accentColor: "#B5121B", avatarKey: null, backgroundKey: null, evaluationUrl: "", status: "draft", createdAt: now, updatedAt: now });
   const token = await createSession(db, userId);
-  const response = NextResponse.redirect(new URL("/dashboard", request.url));
+  const variant = new URL(request.url).searchParams.get("profileVariant");
+  const destination = variant === "desk" || variant === "ledger" ? `/portal/profile?variant=${variant}` : "/dashboard";
+  const response = NextResponse.redirect(new URL(destination, request.url));
   response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions);
   return response;
 }

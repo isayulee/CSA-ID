@@ -55,7 +55,7 @@
 .cornerPattern[data-corner="sidebar"] {
   height: 232px;
   margin: auto -28px 0;
-  opacity: .48;
+  opacity: .62;
 }
 .cornerPattern[data-corner="workspace"] {
   position: absolute;

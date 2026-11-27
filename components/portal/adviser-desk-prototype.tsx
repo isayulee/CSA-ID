@@ -1,12 +1,22 @@
 "use client";
 
 // Throwaway prototype: compare a visual overview and a denser ledger on the existing Portal routes.
+import { useInView, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
-import { AvailabilityGrid } from "./people";
+import { DashboardEditor, type DashboardData } from "@/components/dashboard-editor";
+import { PrototypeSwitcher } from "@/components/prototype-switcher";
+import { AdviserDeskAvailability } from "./adviser-desk-availability";
 import { academicTerm, campuses, courses, getSeed, peerId, statuses, weekdays, type Adviser, type AdvisingRequest, type Kit } from "./model";
 import styles from "./adviser-desk-prototype.module.css";
+
+const deskVariants = [
+  { id: "desk", label: "Overview" },
+  { id: "ledger", label: "Ledger" },
+] as const;
+
+const easeOutExpo = [0.16, 1, 0.3, 1] as const;
 
 const screens = [
   { id: "home", label: "Home", href: "/portal", icon: "home" },
@@ -14,6 +24,7 @@ const screens = [
   { id: "kits", label: "Teaching Kits", href: "/portal/kits", icon: "book" },
   { id: "directory", label: "Directory", href: "/portal/directory", icon: "people" },
   { id: "me", label: "Settings", href: "/portal/me", icon: "settings" },
+  { id: "profile", label: "Profile", href: "/portal/profile", icon: "profile" },
 ] as const;
 
 type Area = (typeof screens)[number]["id"];
@@ -41,6 +52,7 @@ const icons = {
   book: "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14",
   people: "M4 20v-2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v2M16 14a4 4 0 0 1 4 4v2M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm3-3a3.5 3.5 0 0 1 0 7",
   settings: "M4 7h16M4 17h16M8 4v6m8 4v6",
+  profile: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM7 17a6 6 0 0 1 10 0",
   moon: "M20.6 14A8.5 8.5 0 0 1 10 3.4 8.5 8.5 0 1 0 20.6 14Z",
   arrow: "M4 12h15m-6-6 6 6-6 6",
   back: "M20 12H5m6-6-6 6 6 6",
@@ -53,36 +65,128 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
 }
 
-function Mark() {
-  return <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>;
-}
-
-function PrototypeSwitcher({ variant }: { variant: Variant }) {
-  const router = useRouter();
-  const path = usePathname();
-  const query = useSearchParams();
-  const next = variant === "desk" ? "ledger" : "desk";
-  const params = new URLSearchParams(query);
-  params.set("variant", next);
-  const href = `${path}?${params}`;
+function useMotionActive(ref: React.RefObject<HTMLElement | null>) {
+  const inView = useInView(ref, { amount: 0.01 });
+  const prefersReducedMotion = useReducedMotion();
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key) || event.defaultPrevented ||
-        event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]") ||
-        (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      event.preventDefault();
-      router.replace(href, { scroll: false });
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [href, router]);
+    const sync = () => setVisible(document.visibilityState === "visible");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
 
-  return <div className={styles.switcher} role="group" aria-label="Prototype layout">
-    <Link href={href} replace scroll={false} aria-label="Previous layout"><Icon name="back" /></Link>
-    <span>Prototype · {variant === "desk" ? "Overview" : "Ledger"}</span>
-    <Link href={href} replace scroll={false} aria-label="Next layout"><Icon name="arrow" /></Link>
-  </div>;
+  return inView && visible && !prefersReducedMotion;
+}
+
+const tileOffsets = [
+  { x: -2.5, y: -2.5 },
+  { x: 2.5, y: -2.5 },
+  { x: -2.5, y: 2.5 },
+  { x: 2.5, y: 2.5 },
+] as const;
+
+function Mark({ animated = false, index = 0 }: { animated?: boolean; index?: number }) {
+  const baseRotate = index % 2 === 1 ? 90 : 0;
+
+  return (
+    <m.span
+      className={styles.mark}
+      aria-hidden="true"
+      initial={false}
+      animate={
+        animated
+          ? {
+              rotate: [baseRotate, baseRotate + 90, baseRotate + 90, baseRotate],
+              x: [0, index % 2 === 0 ? 4 : -4, 0],
+              y: [0, index % 3 === 0 ? -4 : 4, 0],
+            }
+          : { rotate: baseRotate, x: 0, y: 0 }
+      }
+      transition={
+        animated
+          ? {
+              duration: 2.6,
+              delay: index * 0.08,
+              ease: easeOutExpo,
+            }
+          : { duration: 0.25 }
+      }
+    >
+      {tileOffsets.map((offset, tileIndex) => (
+        <m.i
+          key={tileIndex}
+          initial={false}
+          animate={
+            animated
+              ? {
+                  x: [0, offset.x, 0],
+                  y: [0, offset.y, 0],
+                  scale: [1, tileIndex === 1 || tileIndex === 2 ? 0.84 : 0.92, 1],
+                }
+              : { x: 0, y: 0, scale: 1 }
+          }
+          transition={
+            animated
+              ? {
+                  duration: 2.4,
+                  delay: index * 0.08 + tileIndex * 0.09,
+                  ease: easeOutExpo,
+                }
+              : { duration: 0.2 }
+          }
+        />
+      ))}
+    </m.span>
+  );
+}
+
+function SidebarPattern() {
+  const ref = useRef<HTMLDivElement>(null);
+  const active = useMotionActive(ref);
+
+  return (
+    <div ref={ref} className={styles.sidePattern} aria-hidden="true">
+      {Array.from({ length: 8 }, (_, index) => (
+        <Mark key={index} animated={active} index={index} />
+      ))}
+    </div>
+  );
+}
+
+function GreetingPattern({ variant }: { variant: Variant }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const active = useMotionActive(ref);
+
+  return (
+    <div ref={ref} className={styles.greetingPattern} aria-hidden="true">
+      {[0, 1, 2, 3].map((index) => (
+        <m.i
+          key={index}
+          initial={false}
+          animate={
+            active
+              ? {
+                  y: [0, index % 2 === 0 ? -5 : 5, 0],
+                  rotate: [45, index % 2 === 0 ? 50 : 40, 45],
+                  scale: [1, variant === "desk" ? 1.04 : 0.96, 1],
+                }
+              : { y: 0, rotate: 45, scale: 1 }
+          }
+          transition={
+            active
+              ? {
+                  duration: 2.8,
+                  delay: index * 0.1,
+                  ease: easeOutExpo,
+                }
+              : { duration: 0.25 }
+          }
+        />
+      ))}
+    </div>
+  );
 }
 
 function ManilaClock() {
@@ -109,11 +213,17 @@ function QuickPreview({ title, close, children, action }: {
     dialog?.showModal();
   }, []);
   return <dialog ref={ref} className={styles.dialog} aria-labelledby={titleId} onClose={close}>
-    <header className={styles.dialogBar}>
-      <h2 id={titleId}>{title}</h2>
-      <div>{action}<button type="button" className={styles.iconButton} aria-label="Close preview" onClick={() => ref.current?.close()}><Icon name="close" /></button></div>
-    </header>
-    <div className={styles.dialogBody}>{children}</div>
+    <m.div
+      initial={{ opacity: 0.85, scale: 0.98, y: 6 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: easeOutExpo }}
+    >
+      <header className={styles.dialogBar}>
+        <h2 id={titleId}>{title}</h2>
+        <div>{action}<button type="button" className={styles.iconButton} aria-label="Close preview" onClick={() => ref.current?.close()}><Icon name="close" /></button></div>
+      </header>
+      <div className={styles.dialogBody}>{children}</div>
+    </m.div>
   </dialog>;
 }
 
@@ -181,10 +291,11 @@ function Home({ adviser, variant, openKit }: { adviser: Adviser; variant: Varian
   return <div className={styles.home}>
     <header className={styles.greeting}>
       <div><ManilaClock /><h1>Hello, {adviser.name.split(" ")[0]}.</h1></div>
-      <div className={styles.greetingPattern} aria-hidden="true"><Mark /><Mark /><Mark /></div>
+      <GreetingPattern variant={variant} />
     </header>
-    {variant === "desk" ? <div className={styles.overview}>{materials}{sheets}</div> :
-      <div className={styles.ledger}>{sheets}{materials}</div>}
+    <div key={variant} className={variant === "desk" ? styles.overview : styles.ledger}>
+      {variant === "desk" ? <>{materials}{sheets}</> : <>{sheets}{materials}</>}
+    </div>
   </div>;
 }
 
@@ -208,8 +319,14 @@ function ReadOnlyScheduler({ advisers, requestId }: { advisers: readonly Adviser
     <div className={styles.heading}><h1>Scheduler</h1><p>View the schedule sheets and check Peer Adviser Availability.</p></div>
     <div className={styles.sheetControls}>
       <div className={styles.tabs} role="group" aria-label="Schedule sheet">
-        <button type="button" aria-pressed={sheet === "schedule"} onClick={() => setSheet("schedule")}>Sheet View</button>
-        <button type="button" aria-pressed={sheet === "plan-ahead"} onClick={() => setSheet("plan-ahead")}>Plan Ahead</button>
+        <button type="button" aria-pressed={sheet === "schedule"} onClick={() => setSheet("schedule")}>
+          Sheet View
+          {sheet === "schedule" && <m.span className={styles.tabUnderline} layoutId="scheduler-sheet-tab" transition={{ duration: 0.2, ease: easeOutExpo }} />}
+        </button>
+        <button type="button" aria-pressed={sheet === "plan-ahead"} onClick={() => setSheet("plan-ahead")}>
+          Plan Ahead
+          {sheet === "plan-ahead" && <m.span className={styles.tabUnderline} layoutId="scheduler-sheet-tab" transition={{ duration: 0.2, ease: easeOutExpo }} />}
+        </button>
       </div>
       <span className={styles.readOnly}>Read-only</span>
     </div>
@@ -309,8 +426,8 @@ function Settings({ adviser, photo }: { adviser: Adviser; photo: string | null }
           <fieldset><legend>Courses taught</legend><div className={styles.checkItems}>{courses.map((course) => <label key={course.code}><input type="checkbox" name="course" value={course.code} defaultChecked={adviser.courses.includes(course.code)} /> {course.code} · {course.title}</label>)}</div></fieldset>
         </section>
         <section className={styles.panel} id="availability">
-          <h2>Weekly Availability</h2><p>Mark the hours you can tutor, in Manila time.</p>
-          <div className={styles.availability}><AvailabilityGrid slots={adviser.slots} /></div>
+          <h2>Weekly Availability</h2><p>Monday to Saturday, 08:00–17:00 Manila time.</p>
+          <AdviserDeskAvailability slots={adviser.slots} />
         </section>
         <div className={styles.save}><button type="submit" className={styles.primary}>Save settings</button><span role="status">{notice}</span></div>
       </form>
@@ -318,7 +435,13 @@ function Settings({ adviser, photo }: { adviser: Adviser; photo: string | null }
   </>;
 }
 
-export function AdviserDeskPrototype({ area, variant, kitId, requestId }: { area: Area; variant: Variant; kitId?: string; requestId?: string }) {
+export function AdviserDeskPrototype({ area, variant, kitId, requestId, profileEditor }: {
+  area: Area;
+  variant: Variant;
+  kitId?: string;
+  requestId?: string;
+  profileEditor?: DashboardData | null;
+}) {
   const { adviser, photo, dark } = useSyncExternalStore(subscribe, getState, getInitialState);
   const [kit, setKit] = useState<Kit | null>(null);
   const advisers = sample.advisers.map((person) => person.id === peerId ? adviser : person);
@@ -329,7 +452,7 @@ export function AdviserDeskPrototype({ area, variant, kitId, requestId }: { area
       <nav aria-label="Adviser Desk">{screens.map((screen) =>
         <Link key={screen.id} href={`${screen.href}?variant=${variant}`} aria-current={screen.id === area ? "page" : undefined}><Icon name={screen.icon} /><span>{screen.label}</span></Link>
       )}</nav>
-      <div className={styles.sidePattern} aria-hidden="true"><Mark /><Mark /><Mark /><Mark /><Mark /><Mark /></div>
+      <SidebarPattern />
     </aside>
     <div className={styles.work}>
       <header className={styles.topBar}>
@@ -337,7 +460,7 @@ export function AdviserDeskPrototype({ area, variant, kitId, requestId }: { area
           <button className={styles.theme} type="button" aria-pressed={dark} aria-label="Dark mode" onClick={() => updateState({ dark: !dark })}>
             <Icon name="moon" /><span>Dark mode</span>
           </button>
-          <Link href="/dashboard" aria-label="Open Profile editor"><Avatar adviser={adviser} photo={photo} /></Link>
+          <Link href={`/portal/profile?variant=${variant}`} aria-label="Open Profile editor"><Avatar adviser={adviser} photo={photo} /></Link>
         </div>
       </header>
       <main id="adviser-desk-main" className={styles.main}>
@@ -346,6 +469,15 @@ export function AdviserDeskPrototype({ area, variant, kitId, requestId }: { area
         {area === "scheduler" && <ReadOnlyScheduler key={requestId} advisers={advisers} requestId={requestId} />}
         {area === "directory" && <Directory advisers={advisers} photo={photo} />}
         {area === "me" && <Settings adviser={adviser} photo={photo} />}
+        {area === "profile" && (profileEditor ? <div className={styles.profileWorkspace}>
+          <DashboardEditor key={profileEditor.user.email} initial={profileEditor} />
+        </div> : <>
+          <div className={styles.heading}><h1>Profile</h1><p>Sign in to edit, preview, and publish a Profile.</p></div>
+          <div className={styles.panel}>
+            <p>Use the local development account to try the full Profile editor in Adviser Desk.</p>
+            <div><a className={styles.primary} href={`/login/demo?profileVariant=${variant}`}>Sign in with local development account</a></div>
+          </div>
+        </>)}
       </main>
     </div>
     {kit && <QuickPreview title={kit.title} close={() => setKit(null)}
@@ -353,6 +485,6 @@ export function AdviserDeskPrototype({ area, variant, kitId, requestId }: { area
       <KitContents kit={kit} />
       <Link className={styles.textLink} href={`/portal/kits/${kit.id}?variant=${variant}`} onClick={() => setKit(null)}>Open full Teaching Kit <Icon name="expand" /></Link>
     </QuickPreview>}
-    <PrototypeSwitcher variant={variant} />
+    <PrototypeSwitcher variants={deskVariants} current={variant} ariaLabel="Prototype layout" />
   </div>;
 }

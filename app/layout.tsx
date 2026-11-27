@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MotionRoot } from "@/components/motion-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +15,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-type="software" data-radius="soft" data-buttons="solid">
-      <body>{children}</body>
+      <body>
+        <MotionRoot>{children}</MotionRoot>
+      </body>
     </html>
   );
 }

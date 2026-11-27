@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdviserDeskPrototype } from "@/components/portal/adviser-desk-prototype";
 import { PortalPreview } from "@/components/portal/portal-preview";
+import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
 
 type PortalSearch = Promise<{ request?: string | string[]; variant?: string | string[] }>;
 
@@ -21,6 +22,10 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
     const requestId = typeof request === "string" ? request : undefined;
     if (!area) return <AdviserDeskPrototype area="home" variant={variant} />;
     if (area === "kits" && screen.length <= 2) return <AdviserDeskPrototype area={area} kitId={kitId} variant={variant} />;
+    if (screen.length === 1 && area === "profile") {
+      const profileEditor = await readCurrentProfileEditor();
+      return <AdviserDeskPrototype area={area} variant={variant} profileEditor={profileEditor} />;
+    }
     if (screen.length === 1 && (area === "scheduler" || area === "directory" || area === "me")) {
       return <AdviserDeskPrototype area={area} requestId={requestId} variant={variant} />;
     }
