@@ -6,6 +6,7 @@ import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisi
 import { portalFail, type PortalActor, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { auditColumns } from "./audit";
 import { chunk } from "./batch";
+import { firstIssue, isoDate } from "./input";
 
 // The server side of the Peer Advising Scheduler (§14.2, §14.10): reading, claiming, giving back,
 // updating, noting and assigning Advising Requests.
@@ -124,13 +125,6 @@ export async function readAdvisingRequest(db: PortalDb, actor: PortalActor, id: 
 
 const now = () => Math.floor(Date.now() / 1000);
 const requestId = z.string().min(1).max(64);
-const firstIssue = (error: z.ZodError) => error.issues[0]?.message ?? "Invalid request";
-
-/** A real calendar date as YYYY-MM-DD. */
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give dates as YYYY-MM-DD").refine((value) => {
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}, "That date does not exist");
 const hour = z.number().int().min(8, "Slots run from 08:00").max(16, "The last slot starts at 16:00");
 
 /** A weekly slot gives its weekday; a dated slot gives its date, and its weekday comes from the date. Sundays are refused. */
