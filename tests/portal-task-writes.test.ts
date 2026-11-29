@@ -348,7 +348,8 @@ describe("moving a Task", () => {
   }
 
   it("changes only the moved Task's row and puts it after the chosen Task", async () => {
-    const column = "column-custom-other";
+    const column = "column-after";
+    await t.db.insert(boardColumns).values({ id: column, boardId: "board-custom", name: "After", position: 9100 });
     const first = await seedTask([], { columnId: column, position: 1024 });
     const second = await seedTask([], { columnId: column, position: 2048 });
     const mover = await seedTask();
@@ -362,7 +363,8 @@ describe("moving a Task", () => {
   });
 
   it("puts a Task at the top of the Column when afterTaskId is null", async () => {
-    const column = "column-custom-done";
+    const column = "column-top";
+    await t.db.insert(boardColumns).values({ id: column, boardId: "board-custom", name: "Top", position: 9200 });
     const existing = await seedTask([], { columnId: column, position: 1024 });
     const mover = await seedTask();
     expect((await move({ taskId: mover, version: 1, columnId: column, afterTaskId: null })).status).toBe(200);
@@ -402,13 +404,13 @@ describe("archived Boards and Projects", () => {
     const inArchived = await seedTask([], { boardId: "board-in-archived", columnId: "column-in-archived" });
     const before = [await readTask(frozen), await readTask(inArchived)];
     for (const [id, boardId, columnId] of [[frozen, "board-frozen", "column-frozen"], [inArchived, "board-in-archived", "column-in-archived"]]) {
-      expect((await create({ boardId, columnId, title: "New" })).status).toBe(403);
+      expect((await create({ boardId, columnId, title: "Into archive" })).status).toBe(403);
       expect((await update({ taskId: id, version: 1, title: "Renamed" })).status).toBe(403);
       expect((await move({ taskId: id, version: 1, columnId, afterTaskId: null })).status).toBe(403);
       expect((await remove({ taskId: id, version: 1 })).status).toBe(403);
     }
     expect([await readTask(frozen), await readTask(inArchived)]).toEqual(before);
-    expect(await t.db.select().from(tasks).where(eq(tasks.title, "New"))).toEqual([]);
+    expect(await t.db.select().from(tasks).where(eq(tasks.title, "Into archive"))).toEqual([]);
   });
 
   it("refuse a Peer Adviser's move of their own Task", async () => {
