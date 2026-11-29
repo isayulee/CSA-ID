@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { adminAuditLog, advisingRequests, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, profiles, users } from "@/lib/db/schema";
+import { adminAuditLog, advisingRequests, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, profiles, projectMembers, projects, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -165,9 +165,16 @@ describe("Administrator Peer Adviser endpoints", () => {
     const request = (id: string, status: "pending" | "rescheduled" | "done", claimedByUserId = "fay") =>
       ({ id, intakeKey: id.padEnd(64, "0"), submittedAt: 1, campusText: "Intramuros", courseText: "MATH146", status, claimedByUserId, claimedAt: 1 });
     await t.db.insert(advisingRequests).values([request("r-pending", "pending"), request("r-resched", "rescheduled"), request("r-done", "done"), request("r-other", "pending", "ana")]);
+    await t.db.insert(projects).values({ id: "project-fay", name: "Fay's Project" });
+    await t.db.insert(projectMembers).values([{ projectId: "project-fay", userId: "fay" }, { projectId: "project-fay", userId: "ana" }]);
+    await t.db.insert(tasks).values({ id: "task-fay", boardId: "board-peer-advisers", columnId: "column-peer-advisers-ready", position: 1024, title: "Shared" });
+    await t.db.insert(taskAssignees).values([{ taskId: "task-fay", userId: "fay" }, { taskId: "task-fay", userId: "ana" }]);
     await signIn("admin");
     const response = await revoke.POST(post("/api/admin/peer-advisers/revoke", { userId: "fay", reason: "Graduated" }));
     expect(response.status).toBe(200);
+    expect(await t.db.select().from(taskAssignees).where(eq(taskAssignees.taskId, "task-fay"))).toEqual([{ taskId: "task-fay", userId: "ana" }]);
+    expect(await t.db.select().from(projectMembers).where(eq(projectMembers.projectId, "project-fay"))).toEqual([expect.objectContaining({ userId: "ana" })]);
+    expect(await t.db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, "task-fay"))).toEqual([{ id: "task-fay" }]);
     expect(await t.db.select().from(peerAdvisers).where(eq(peerAdvisers.userId, "fay"))).toEqual([]);
     expect(await t.db.select().from(peerAdviserCourses).where(eq(peerAdviserCourses.userId, "fay"))).toEqual([]);
     expect(await t.db.select().from(peerAdviserAvailability).where(eq(peerAdviserAvailability.userId, "fay"))).toEqual([]);

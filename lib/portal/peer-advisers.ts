@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
-import { adminAuditLog, advisingRequests, campuses, peerAdvisers, users } from "@/lib/db/schema";
+import { adminAuditLog, advisingRequests, campuses, peerAdvisers, projectMembers, taskAssignees, users } from "@/lib/db/schema";
 import { portalFail, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { auditColumns } from "./audit";
 import { constraintFailed } from "./batch";
@@ -41,6 +41,7 @@ async function loadPeerAdviser(db: PortalDb, id: string) {
 }
 
 const peerAdviserRow = (id: string) => eq(peerAdvisers.userId, id);
+const stillApproved = (db: PortalDb, id: string) => exists(db.select({ userId: peerAdvisers.userId }).from(peerAdvisers).where(peerAdviserRow(id)));
 
 /** Approves a User as a Peer Adviser on a Campus: the `peer_advisers` row and its audit entry in one batch (§14.2). */
 export async function approvePeerAdviser({ db, adminSubs }: PortalAdminDeps, actor: Actor, raw: unknown): Promise<PortalResult> {
@@ -67,7 +68,8 @@ export async function approvePeerAdviser({ db, adminSubs }: PortalAdminDeps, act
 
 /**
  * Revokes a Peer Adviser in one batch (§14.2): the audit entry with its reason,
- * giving back their `pending` and `rescheduled` Advising Requests, then deleting
+ * giving back their `pending` and `rescheduled` Advising Requests, removing them
+ * from every Task's assignees and every Project's members (their Tasks stay), then deleting
  * the `peer_advisers` row, which cascades to their courses taught and
  * Availability. Every statement is conditional on that row, so a racing second
  * revocation writes nothing.
@@ -84,8 +86,10 @@ export async function revokePeerAdviser({ db, adminSubs }: PortalAdminDeps, acto
     db.update(advisingRequests).set({ claimedByUserId: null, claimedAt: null, updatedAt: Math.floor(Date.now() / 1000) }).where(and(
       eq(advisingRequests.claimedByUserId, target.userId),
       inArray(advisingRequests.status, ["pending", "rescheduled"]),
-      exists(db.select({ userId: peerAdvisers.userId }).from(peerAdvisers).where(peerAdviserRow(target.userId))),
+      stillApproved(db, target.userId),
     )),
+    db.delete(taskAssignees).where(and(eq(taskAssignees.userId, target.userId), stillApproved(db, target.userId))),
+    db.delete(projectMembers).where(and(eq(projectMembers.userId, target.userId), stillApproved(db, target.userId))),
     db.delete(peerAdvisers).where(peerAdviserRow(target.userId)),
   ]);
   if (!entry.meta.changes) return NOT_A_PEER_ADVISER;

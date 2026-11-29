@@ -19,10 +19,10 @@ async function loadRoles(db: PortalDb, actor: PortalActor) {
   return row ? { studentAssistant: row.studentAssistant, officer: row.officerPosition !== null } : null;
 }
 
-type Roles = Awaited<ReturnType<typeof loadRoles>>;
+export type Roles = Awaited<ReturnType<typeof loadRoles>>;
 
 /** Default membership comes from roles (§15.1); custom membership from `project_members`, Peer Advisers only. */
-function isMember(project: Project, roles: Roles, customMemberships: Set<string>) {
+export function isMember(project: Project, roles: Roles, customMemberships: Set<string>) {
   if (!roles) return false;
   switch (project.defaultKey) {
     case "peer_advisers": return true;
