@@ -14,4 +14,4 @@ One extra label: `in-progress` (claimed). Done means the issue is closed.
 
 When a skill says to apply a role, add that label with `gh issue edit <n> --add-label <label>`.
 
-After adding `ready-for-agent`, run `scripts/board-ready.sh`. It moves every open `ready-for-agent` issue to the **Ready** column of the CSA-ID Kanban Project, and is safe to rerun. The Project's built-in workflows can't do this, because they set a Status only when an item is first added, and every issue is added in Backlog.
+After adding `ready-for-agent`, run `scripts/board-ready.sh`. It moves every open `ready-for-agent` issue to the **Ready** column of the CSA-ID Kanban Project, and is safe to rerun. It skips an issue that still has an open blocker (GitHub's native "blocked by" dependency) and leaves its card where it is, so rerun the script whenever a blocker closes. The Project's built-in workflows can't do this, because they set a Status only when an item is first added, and every issue is added in Backlog.
