@@ -9,7 +9,7 @@ export default async function SetupWizardPage() {
   if (initial.profile.status !== "draft") redirect("/dashboard");
 
   return (
-    <PortalShell area="profile" preview={process.env.NODE_ENV === "development"}>
+    <PortalShell area="profile" preview={false}>
       <SetupWizard initial={initial} />
     </PortalShell>
   );

@@ -11,7 +11,7 @@ export default async function DashboardPage() {
   const canOpenTasks = Boolean(await requirePeerAdviser());
 
   return (
-    <PortalShell area="profile" showTasks={canOpenTasks} preview={process.env.NODE_ENV === "development"}>
+    <PortalShell area="profile" showTasks={canOpenTasks} preview={false}>
       <DashboardEditor initial={initial} />
     </PortalShell>
   );

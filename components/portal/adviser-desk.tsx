@@ -7,6 +7,7 @@ import { AvailabilityGrid } from "./people";
 import { MyTasksPrototype, TasksPrototype } from "./tasks-prototype";
 import { KitDraftDialog, validMaterialLink } from "./teaching-kits";
 import { academicTerm, campuses, courses, getPreview, getSeed, peerId, statuses, subscribe, updatePreview, weekdays, type Adviser, type AdvisingRequest, type Course, type Kit, type PreviewState } from "./model";
+import { AdviserDeskMark, AdviserDeskPattern, AdviserDeskTheme, useAdviserDeskTheme } from "./adviser-desk-chrome";
 import styles from "./adviser-desk.module.css";
 
 const screens = [
@@ -20,39 +21,10 @@ const screens = [
 ] as const;
 
 type Area = (typeof screens)[number]["id"];
-const themeKey = "csa-adviser-desk-theme";
-const themeListeners = new Set<() => void>();
 const photoListeners = new Set<() => void>();
-let darkPreference: boolean | undefined;
 let directoryPhoto: string | null = null;
 const getDirectoryPhoto = () => directoryPhoto;
 const noPhoto = () => null;
-const lightTheme = () => false;
-
-function watchTheme(listener: () => void) {
-  themeListeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== themeKey) return;
-    darkPreference = undefined;
-    listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    themeListeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function isDark() {
-  if (darkPreference !== undefined) return darkPreference;
-  try { return localStorage.getItem(themeKey) === "dark"; } catch { return false; }
-}
-
-function setDark(dark: boolean) {
-  darkPreference = dark;
-  try { localStorage.setItem(themeKey, dark ? "dark" : "light"); } catch { /* Keep the in-memory choice. */ }
-  themeListeners.forEach((listener) => listener());
-}
 
 function watchDirectoryPhoto(listener: () => void) {
   photoListeners.add(listener);
@@ -83,16 +55,6 @@ const icons = {
 
 function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
-}
-
-function Mark() {
-  return <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>;
-}
-
-function SidebarPattern() {
-  return <div className={styles.sidePattern} aria-hidden="true">
-    {Array.from({ length: 8 }, (_, index) => <Mark key={index} />)}
-  </div>;
 }
 
 function ManilaClock() {
@@ -426,7 +388,7 @@ export function AdviserDesk({ area, kitId, editKit, requestId, profileEditor, ta
   tasksPrototype?: React.ComponentProps<typeof TasksPrototype>;
 }) {
   const state = useSyncExternalStore(subscribe, getPreview, getSeed);
-  const dark = useSyncExternalStore(watchTheme, isDark, lightTheme);
+  const dark = useAdviserDeskTheme();
   const photo = useSyncExternalStore(watchDirectoryPhoto, getDirectoryPhoto, noPhoto);
   const adviser = state.advisers.find((person) => person.id === peerId);
   const availableCourses = [...courses, ...(state.addedCourses ?? [])];
@@ -434,19 +396,17 @@ export function AdviserDesk({ area, kitId, editKit, requestId, profileEditor, ta
   return <div className={styles.desk} data-theme={dark ? "dark" : "light"}>
     <a className={styles.skip} href="#adviser-desk-main">Skip to content</a>
     <aside className={styles.sidebar}>
-      <Link className={styles.brand} href="/portal"><Mark /> <span>Adviser Desk</span></Link>
+      <Link className={styles.brand} href="/portal"><AdviserDeskMark /> <span>Adviser Desk</span></Link>
       <nav aria-label="Adviser Desk">{screens.map((screen) =>
         <Link key={screen.id} href={screen.href} aria-current={screen.id === area ? "page" : undefined}><Icon name={screen.icon} /><span>{screen.label}</span></Link>
       )}</nav>
-      <SidebarPattern />
+      <AdviserDeskPattern />
     </aside>
     <div className={styles.work}>
       <header className={styles.topBar}>
         {area !== "profile" && <span className={styles.previewNotice}>Local preview · Sample data</span>}
         <div className={styles.topActions}>
-          <button className={styles.theme} type="button" aria-pressed={dark} aria-label="Dark mode" onClick={() => setDark(!dark)}>
-            <Icon name="moon" /><span>Dark mode</span>
-          </button>
+          <AdviserDeskTheme dark={dark} />
           <Link href="/portal/profile" aria-label="Open Profile editor">{adviser ? <Avatar adviser={adviser} photo={photo} /> : <Icon name="profile" />}</Link>
         </div>
       </header>
