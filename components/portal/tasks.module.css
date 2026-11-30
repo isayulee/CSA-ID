@@ -28,8 +28,38 @@
   padding: 16px;
 }
 .project {
+  display: grid;
+  gap: 14px;
   background: var(--panel);
 }
+.boardList {
+  display: grid;
+  border-block: 1px solid var(--rule);
+}
+.boardRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.boardRow + .boardRow { border-top: 1px solid var(--rule); }
+.boardRow .controls { margin-block: 4px; }
+.boardRow a { font-weight: 650; }
+.project .nameForm { max-width: 420px; }
+
+.boardControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.boardControls .nameForm { flex: 1 1 235px; }
+
 .board {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
@@ -37,6 +67,8 @@
   gap: 14px;
 }
 .column {
+  display: grid;
+  gap: 8px;
   background: var(--tint);
 }
 .column ul {
@@ -45,7 +77,7 @@
   margin-top: 12px;
 }
 .column > p, .project > p {
-  margin: 10px 0 0;
+  margin: 0;
   color: var(--secondary);
 }
 .task {
@@ -73,31 +105,67 @@
   }
 }
 
-.controls {
+.controls, .nameForm {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: end;
-  margin-block: 8px;
 }
 
-.controls label {
+.controls { margin-block: 8px; }
+.nameForm > label { flex: 1 1 8rem; }
+
+.nameForm > label, .taskFields > label {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
+  font-size: .875rem;
+  font-weight: 650;
 }
 
-.tasks :is(input, select, textarea, button) {
+.tasks :is(input:not([type="checkbox"]), textarea, button) {
   font: inherit;
   color: var(--text);
-  background: var(--surface);
+  background: var(--surface, var(--panel));
   border: 1px solid var(--control);
-  border-radius: 6px;
-  padding: 6px 9px;
+  border-radius: 8px;
+  padding: 8px 12px;
   max-width: 100%;
+  min-height: 42px;
 }
+.tasks :is(input:not([type="checkbox"]), textarea) { width: 100%; min-width: 0; font-weight: 400; }
+.tasks textarea { resize: vertical; }
+.tasks button { font-weight: 600; }
+.tasks button.quiet { background: transparent; }
+.tasks button:enabled:hover { background: var(--tint); }
+.tasks button.primary {
+  color: #fff8f2;
+  background: var(--button, var(--crimson));
+  border-color: transparent;
+}
+.tasks button.primary:enabled:hover { background: color-mix(in srgb, var(--button, var(--crimson)) 87%, black); }
 
 .tasks button:enabled, .taskForm summary { cursor: pointer; }
 .tasks button:disabled { opacity: .55; }
-.taskForm { margin-block: 8px; }
+.taskForm summary { width: fit-content; padding-block: 5px; font-weight: 600; }
+.taskForm[open] > summary { margin-bottom: 8px; }
+.taskFields {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.assignees { min-width: 0; margin: 0; padding: 0; border: 0; }
+.assignees legend { margin-bottom: 5px; padding: 0; font-size: .875rem; font-weight: 650; }
+.assigneeList {
+  max-height: 144px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+.assigneeList label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.assigneeList input { flex: none; margin: 0; }
 .task[draggable="true"] > h3 { cursor: grab; }

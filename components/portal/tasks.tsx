@@ -14,7 +14,7 @@ function useTaskChanges() {
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   async function change(endpoint: string, payload: object, nextPage?: string) {
-    if (active.current) return;
+    if (active.current) return false;
     active.current = true;
     setBusy(true);
     setMessage("");
@@ -26,9 +26,11 @@ function useTaskChanges() {
       setMessage("Saved.");
       if (nextPage) router.push(nextPage);
       router.refresh();
+      return true;
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : "Try again.");
+      return false;
     } finally {
       active.current = false;
       setBusy(false);
@@ -37,15 +39,18 @@ function useTaskChanges() {
   return { change, busy, status: message && <p role={failed ? "alert" : "status"}>{message}</p> };
 }
 
-function NameForm({ label, button, initial, maxLength, disabled, submit }: {
-  label: string; button: string; initial?: string; maxLength: number; disabled: boolean; submit: (name: string) => void;
+function NameForm({ label, button, initial, maxLength, disabled, primary, submit }: {
+  label: string; button: string; initial?: string; maxLength: number; disabled: boolean; primary?: boolean;
+  submit: (name: string) => Promise<boolean>;
 }) {
-  return <form className={styles.controls} onSubmit={(event) => {
+  return <form className={styles.nameForm} onSubmit={async (event) => {
     event.preventDefault();
-    submit(String(new FormData(event.currentTarget).get("name")).trim());
+    const form = event.currentTarget;
+    const name = String(new FormData(form).get("name")).trim();
+    if (await submit(name) && initial === undefined) form.reset();
   }}>
     <label>{label} <input name="name" defaultValue={initial} maxLength={maxLength} required /></label>
-    <button disabled={disabled}>{button}</button>
+    <button className={primary ? styles.primary : undefined} disabled={disabled}>{button}</button>
   </form>;
 }
 
@@ -59,16 +64,16 @@ export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
       {projects.length === 0 && <p>You have no Projects yet.</p>}
       {projects.map((project) => <section className={styles.project} key={project.id}>
         <h3>{project.name}</h3>
-        {project.boards.length ? <ul>
-          {project.boards.map((board, index) => <li key={board.id}>
+        {project.boards.length ? <ul className={styles.boardList}>
+          {project.boards.map((board, index) => <li className={styles.boardRow} key={board.id}>
             <Link href={`/portal/tasks/${encodeURIComponent(board.id)}`}>{board.name}</Link>
-            {project.manage && <div className={styles.controls}>
+            {project.manage && project.boards.length > 1 && <div className={styles.controls}>
               <button disabled={busy || index === 0} onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: -1 })}>Move Board up</button>
               <button disabled={busy || index === project.boards.length - 1} onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: 1 })}>Move Board down</button>
             </div>}
           </li>)}
         </ul> : <p>No Boards in this Project.</p>}
-        {project.manage && <NameForm label="Board name" button="Create Board" maxLength={64} disabled={busy}
+        {project.manage && <NameForm label="Board name" button="Create Board" maxLength={64} disabled={busy} primary
           submit={(name) => change("structure", { action: "create-board", projectId: project.id, name })} />}
       </section>)}
     </section>
@@ -81,26 +86,40 @@ type Assignee = { userId: string; name: string };
 type BoardTask = BoardData["columns"][number]["tasks"][number];
 
 function TaskForm({ task, assignees, busy, submit }: {
-  task?: BoardTask; assignees: Assignee[]; busy: boolean; submit: (payload: object) => void;
+  task?: BoardTask; assignees: Assignee[]; busy: boolean; submit: (payload: object) => Promise<boolean>;
 }) {
-  function save(event: FormEvent<HTMLFormElement>) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const assigneeIds = new Set(task?.assignees.map(({ userId }) => userId));
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    submit({
+    const element = event.currentTarget;
+    const form = new FormData(element);
+    const saved = await submit({
       title: String(form.get("title")), description: String(form.get("description")),
       dueOn: form.get("dueOn") || null, assigneeIds: form.getAll("assignees"),
     });
+    if (saved && !task && details.current) {
+      element.reset();
+      details.current.querySelector("summary")?.focus();
+      details.current.open = false;
+    }
   }
-  return <details className={styles.taskForm}>
+  return <details className={styles.taskForm} ref={details}>
     <summary>{task ? "Edit Task" : "Create Task"}</summary>
-    <form className={styles.controls} onSubmit={save}>
+    <form className={styles.taskFields} onSubmit={save}>
       <label>Title <input name="title" required maxLength={200} defaultValue={task?.title} /></label>
-      <label>Description <textarea name="description" maxLength={4000} defaultValue={task?.description} /></label>
+      <label>Description <textarea name="description" rows={3} maxLength={4000} defaultValue={task?.description} /></label>
       <label>Due date <input name="dueOn" type="date" defaultValue={task?.dueOn ?? ""} /></label>
-      <label>Assignees <select name="assignees" multiple defaultValue={task?.assignees.map(({ userId }) => userId) ?? []}>
-        {assignees.map(({ userId, name }) => <option key={userId} value={userId}>{name}</option>)}
-      </select></label>
-      <button disabled={busy}>{task ? "Save Task" : "Create Task"}</button>
+      <fieldset className={styles.assignees}>
+        <legend>Assignees</legend>
+        {assignees.length ? <div className={styles.assigneeList}>
+          {assignees.map(({ userId, name }) => <label key={userId}>
+            <input type="checkbox" name="assignees" value={userId} defaultChecked={assigneeIds.has(userId)} />
+            {name}
+          </label>)}
+        </div> : <small>No eligible assignees</small>}
+      </fieldset>
+      <button className={styles.primary} disabled={busy}>{task ? "Save Task" : "Create Task"}</button>
     </form>
   </details>;
 }
@@ -123,14 +142,14 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
       <h1>{board.name}</h1>
       <p>{project.name}</p>
       {status}
-      {manage && <div className={styles.controls}>
+      {manage && <div className={styles.boardControls}>
         <NameForm label="Board name" button="Rename Board" initial={board.name} maxLength={64} disabled={busy}
           submit={(name) => structure("rename-board", { name })} />
-        <button disabled={busy} onClick={() => {
+        <NameForm label="Column name" button="Add Column" maxLength={32} disabled={busy} primary
+          submit={(name) => structure("add-column", { name })} />
+        <button className={styles.quiet} disabled={busy} onClick={() => {
           if (window.confirm("Archive this Board?")) void structure("archive-board", {}, "/portal/tasks");
         }}>Archive Board</button>
-        <NameForm label="Column name" button="Add Column" maxLength={32} disabled={busy}
-          submit={(name) => structure("add-column", { name })} />
       </div>}
       {(board.archived || project.archived) && <p>{project.archived ? "Archived Project" : "Archived Board"}</p>}
     </header>
