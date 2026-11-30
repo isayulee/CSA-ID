@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import styles from "./adviser-desk.module.css";
 
 const themeKey = "csa-adviser-desk-theme";
@@ -57,3 +57,25 @@ export function AdviserDeskPattern() {
   </div>;
 }
 
+function ManilaClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const refresh = () => setNow(new Date());
+    refresh();
+    const timer = window.setInterval(refresh, 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (!now) return <time className={styles.clock}>Manila time</time>;
+  const date = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric" }).format(now);
+  const time = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }).format(now);
+  return <time className={styles.clock} dateTime={now.toISOString()}>{date} <span aria-hidden="true">·</span> {time} PHT</time>;
+}
+
+export function AdviserDeskGreeting({ name }: { name?: string }) {
+  const firstName = name?.trim().split(/\s+/)[0];
+
+  return <header className={styles.greeting}>
+    <div><ManilaClock /><h1>{firstName ? `Hello, ${firstName}.` : "Adviser Desk"}</h1></div>
+    <div className={styles.greetingPattern} aria-hidden="true"><i /><i /><i /><i /></div>
+  </header>;
+}

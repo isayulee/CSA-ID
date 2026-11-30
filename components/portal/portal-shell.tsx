@@ -6,7 +6,7 @@ import { AdviserDeskMark, AdviserDeskPattern, AdviserDeskTheme, useAdviserDeskTh
 import styles from "./adviser-desk.module.css";
 
 const navigation = [
-  { area: "home", href: "/portal", label: "Home" },
+  { area: "home", href: "/portal", label: "Overview", live: true },
   { area: "scheduler", href: "/portal/scheduler", label: "Scheduler" },
   { area: "tasks", href: "/portal/tasks", label: "Tasks" },
   { area: "kits", href: "/portal/kits", label: "Teaching Kits", live: true },
@@ -43,7 +43,7 @@ export function PortalShell({ area, preview, showTasks = false, children }: { ar
     if (item.area === "tasks") return showTasks;
     return preview || (showTasks && "live" in item) || item.area === "profile";
   });
-  const home = preview ? "/portal" : "/dashboard";
+  const home = showTasks ? "/portal" : "/dashboard";
 
   return (
     <div className={styles.desk} data-theme={dark ? "dark" : "light"}>

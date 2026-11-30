@@ -1,3 +1,4 @@
+import { PortalOverview } from "@/components/portal/portal-overview";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
 import { getDb } from "@/lib/db";
@@ -17,6 +18,12 @@ type PortalPageProps = {
 export default async function PortalPage({ params, searchParams }: PortalPageProps) {
   const { screen = [] } = await params;
   const [area, itemId, action] = screen;
+  if (!area) {
+    const actor = await requirePeerAdviserPage();
+    return <PortalShell area="home" preview={false} showTasks>
+      <PortalOverview db={getDb()} actor={actor} />
+    </PortalShell>;
+  }
   if (area === "tasks" && screen.length <= 2) {
     const actor = await requirePeerAdviserPage();
     const db = getDb();
@@ -35,7 +42,7 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
   }
 
   if (process.env.NODE_ENV !== "development") notFound();
-  if (!area) return <AdviserDesk area="home" />;
+  if (area === "preview" && screen.length === 1) return <AdviserDesk area="home" />;
   if (area === "kits" && screen.length === 3 && action === "edit" && itemId !== "new") {
     return <AdviserDesk area="kits" kitId={itemId} editKit />;
   }

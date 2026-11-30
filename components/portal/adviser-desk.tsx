@@ -7,11 +7,11 @@ import { AvailabilityGrid } from "./people";
 import { MyTasksPrototype, TasksPrototype } from "./tasks-prototype";
 import { KitDraftDialog, validMaterialLink } from "./teaching-kits";
 import { academicTerm, campuses, courses, getPreview, getSeed, peerId, statuses, subscribe, updatePreview, weekdays, type Adviser, type AdvisingRequest, type Course, type Kit, type PreviewState } from "./model";
-import { AdviserDeskMark, AdviserDeskPattern, AdviserDeskTheme, useAdviserDeskTheme } from "./adviser-desk-chrome";
+import { AdviserDeskGreeting, AdviserDeskMark, AdviserDeskPattern, AdviserDeskTheme, useAdviserDeskTheme } from "./adviser-desk-chrome";
 import styles from "./adviser-desk.module.css";
 
 const screens = [
-  { id: "home", label: "Home", href: "/portal", icon: "home" },
+  { id: "home", label: "Home", href: "/portal/preview", icon: "home" },
   { id: "scheduler", label: "Scheduler", href: "/portal/scheduler", icon: "calendar" },
   { id: "tasks", label: "Tasks", href: "/portal/tasks", icon: "tasks" },
   { id: "kits", label: "Teaching Kits", href: "/portal/kits", icon: "book" },
@@ -55,20 +55,6 @@ const icons = {
 
 function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
-}
-
-function ManilaClock() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    refresh();
-    const timer = window.setInterval(refresh, 15_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  if (!now) return <time className={styles.clock}>Manila time</time>;
-  const date = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric" }).format(now);
-  const time = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }).format(now);
-  return <time className={styles.clock} dateTime={now.toISOString()}>{date} <span aria-hidden="true">·</span> {time} PHT</time>;
 }
 
 function QuickPreview({ title, close, children, action }: {
@@ -183,10 +169,7 @@ function Library({ state, availableCourses, kitId, editKit, open }: {
 function Home({ adviser, kits, openKit }: { adviser?: Adviser; kits: readonly Kit[]; openKit: (kit: Kit) => void }) {
   const courseKits = kits.filter((kit) => adviser?.courses.includes(kit.course));
   return <div>
-    <header className={styles.greeting}>
-      <div><ManilaClock /><h1>{adviser ? `Hello, ${adviser.name.split(" ")[0]}.` : "Adviser Desk"}</h1></div>
-      <div className={styles.greetingPattern} aria-hidden="true"><i /><i /><i /><i /></div>
-    </header>
+    <AdviserDeskGreeting name={adviser?.name} />
     <div className={styles.overview}>
       <section aria-labelledby="desk-kits">
         <div className={styles.sectionTitle}><h2 id="desk-kits">Teaching Kits for your Courses</h2><Link href="/portal/kits">View all</Link></div>
@@ -396,7 +379,7 @@ export function AdviserDesk({ area, kitId, editKit, requestId, profileEditor, ta
   return <div className={styles.desk} data-theme={dark ? "dark" : "light"}>
     <a className={styles.skip} href="#adviser-desk-main">Skip to content</a>
     <aside className={styles.sidebar}>
-      <Link className={styles.brand} href="/portal"><AdviserDeskMark /> <span>Adviser Desk</span></Link>
+      <Link className={styles.brand} href="/portal/preview"><AdviserDeskMark /> <span>Adviser Desk</span></Link>
       <nav aria-label="Adviser Desk">{screens.map((screen) =>
         <Link key={screen.id} href={screen.href} aria-current={screen.id === area ? "page" : undefined}><Icon name={screen.icon} /><span>{screen.label}</span></Link>
       )}</nav>

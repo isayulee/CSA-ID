@@ -455,3 +455,14 @@ a.resource, p.resource { padding: 12px; }
   .dialogBar h2 { font-size: 19px; }
   .photoControls { align-items: start; }
 }
+
+.desk .overviewKitLink {
+  display: block;
+  padding: 15px 16px;
+  border-radius: 11px;
+  text-decoration: none;
+}
+
+.desk .overviewKitLink:hover {
+  background: var(--soft);
+}
