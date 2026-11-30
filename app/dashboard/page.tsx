@@ -8,10 +8,10 @@ export default async function DashboardPage() {
   const initial = await readCurrentProfileEditor();
   if (!initial) redirect("/login");
 
-  const canOpenTasks = Boolean(await requirePeerAdviser());
+  const canOpenPortal = Boolean(await requirePeerAdviser());
 
   return (
-    <PortalShell area="profile" showTasks={canOpenTasks} preview={process.env.NODE_ENV === "development"}>
+    <PortalShell area="profile" livePortal={canOpenPortal} preview={process.env.NODE_ENV === "development"}>
       <DashboardEditor initial={initial} />
     </PortalShell>
   );

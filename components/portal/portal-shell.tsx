@@ -37,14 +37,15 @@ function Icon({ name }: { name: keyof typeof icons }) {
 
 type PortalArea = (typeof navigation)[number]["area"] | (typeof administration)[number]["area"];
 
-export function PortalShell({ area, preview, showTasks = false, children }: { area: PortalArea; preview: boolean; showTasks?: boolean; children: ReactNode }) {
+/** `livePortal`: the viewer is a Peer Adviser or Administrator, so the Portal screens already on the live site get links. */
+export function PortalShell({ area, preview, livePortal = false, children }: { area: PortalArea; preview: boolean; livePortal?: boolean; children: ReactNode }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const isAdmin = administration.some((item) => item.area === area);
   const items = navigation.filter((item) => {
-    if (item.area === "tasks") return showTasks;
+    if (item.area === "tasks" || item.area === "scheduler") return livePortal || preview;
     return preview || item.area === "profile";
   });
-  const hasShortcuts = preview || showTasks;
+  const hasShortcuts = preview || livePortal;
   const home = preview ? "/portal" : "/dashboard";
   const closeDrawer = () => drawer.current?.close();
 
