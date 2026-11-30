@@ -50,20 +50,25 @@ const selectRequests = (db: PortalDb) =>
   db.select(columns).from(advisingRequests).leftJoin(users, eq(users.id, advisingRequests.claimedByUserId));
 type Row = Awaited<ReturnType<typeof selectRequests>>[number];
 
+// One request cut down to what each kind of access allows; each view adds to the one before it.
+const claimedView = (row: Row) => ({
+  access: "claimed" as const, id: row.id, status: row.status, courseCode: row.courseCode, courseText: row.courseText,
+  campusId: row.campusId, campusText: row.campusText,
+  claimant: row.claimedByUserId === null ? null : { userId: row.claimedByUserId, name: row.claimantName },
+});
+const openView = (row: Row) => ({
+  ...claimedView(row), access: "open" as const, submittedAt: row.submittedAt, topic: row.topic, attendeeCount: row.attendeeCount,
+  availableDayText: row.availableDayText, availableTimeText: row.availableTimeText, timesUnclear: row.timesUnclear,
+});
+const fullView = (row: Row) => ({
+  ...openView(row), access: "full" as const, claimedAt: row.claimedAt, scheduledOn: row.scheduledOn, scheduledStart: row.scheduledStart,
+  sheetPeerAdviser: row.sheetPeerAdviser, sheetRemarks: row.sheetRemarks,
+});
+
 /** One request cut down to what `access` allows. */
 function shape(row: Row, access: Access) {
-  const claimant = row.claimedByUserId === null ? null : { userId: row.claimedByUserId, name: row.claimantName };
-  const seen = { id: row.id, status: row.status, courseCode: row.courseCode, courseText: row.courseText, campusId: row.campusId, campusText: row.campusText, claimant };
-  if (access === "claimed") return { access, ...seen };
-  const open = {
-    ...seen, submittedAt: row.submittedAt, topic: row.topic, attendeeCount: row.attendeeCount,
-    availableDayText: row.availableDayText, availableTimeText: row.availableTimeText, timesUnclear: row.timesUnclear,
-  };
-  if (access === "open") return { access, ...open };
-  return {
-    access, ...open, claimedAt: row.claimedAt, scheduledOn: row.scheduledOn, scheduledStart: row.scheduledStart,
-    sheetPeerAdviser: row.sheetPeerAdviser, sheetRemarks: row.sheetRemarks,
-  };
+  if (access === "claimed") return claimedView(row);
+  return access === "open" ? openView(row) : fullView(row);
 }
 
 const LIST_LIMIT = 100;
@@ -77,12 +82,22 @@ const listQuery = z.object({
   before: z.coerce.number().int().positive().optional(),
 });
 
+/** One request as a viewer may see it in the list. */
+export type ListedAdvisingRequest = ReturnType<typeof shape>;
+export const LIST_FILTER_ERROR = "Filter by a status, Course, campus or claimant";
+
 /** `GET /api/portal/advising-requests`: newest first, filterable by status, Course, campus and claimant. */
 export async function listAdvisingRequests(db: PortalDb, actor: PortalActor, url: URL): Promise<PortalResult> {
-  const parsed = listQuery.safeParse(Object.fromEntries(url.searchParams));
-  if (!parsed.success) return portalFail(400, "Filter by a status, Course, campus or claimant");
+  const found = await findAdvisingRequests(db, actor, Object.fromEntries(url.searchParams));
+  return found ? { status: 200, body: found } : portalFail(400, LIST_FILTER_ERROR);
+}
+
+/** The requests matching `query`, or null when a filter isn't a valid choice. Shared by the endpoint and the Scheduler page. */
+export async function findAdvisingRequests(db: PortalDb, actor: PortalActor, query: Record<string, string>) {
+  const parsed = listQuery.safeParse(query);
+  if (!parsed.success) return null;
   const { status, course, campus, claimant, before } = parsed.data;
-  const filters: (SQL | undefined)[] = [
+  const conditions: (SQL | undefined)[] = [
     status ? eq(advisingRequests.status, status) : undefined,
     course ? eq(advisingRequests.courseCode, course) : undefined,
     campus ? eq(advisingRequests.campusId, campus) : undefined,
@@ -90,12 +105,9 @@ export async function listAdvisingRequests(db: PortalDb, actor: PortalActor, url
       : claimant ? eq(advisingRequests.claimedByUserId, claimant === "me" ? actor.user.id : claimant) : undefined,
     before === undefined ? undefined : lt(advisingRequests.submittedAt, before),
   ];
-  const rows = await selectRequests(db).where(and(...filters))
+  const rows = await selectRequests(db).where(and(...conditions))
     .orderBy(desc(advisingRequests.submittedAt), asc(advisingRequests.id)).limit(LIST_LIMIT + 1);
-  return {
-    status: 200,
-    body: { requests: rows.slice(0, LIST_LIMIT).map((row) => shape(row, accessTo(actor, row.claimedByUserId))), hasMore: rows.length > LIST_LIMIT },
-  };
+  return { requests: rows.slice(0, LIST_LIMIT).map((row) => shape(row, accessTo(actor, row.claimedByUserId))), hasMore: rows.length > LIST_LIMIT };
 }
 
 const REQUEST_NOT_FOUND = portalFail(404, "Advising Request not found");
@@ -105,14 +117,23 @@ const REQUEST_NOT_FOUND = portalFail(404, "Advising Request not found");
  * Administrators; the free-time slots to anyone who may see the times.
  */
 export async function readAdvisingRequest(db: PortalDb, actor: PortalActor, id: string): Promise<PortalResult> {
+  const request = await findAdvisingRequest(db, actor, id);
+  return request ? { status: 200, body: { request } } : REQUEST_NOT_FOUND;
+}
+
+/** One request as `readAdvisingRequest` gives it. */
+export type OpenedAdvisingRequest = NonNullable<Awaited<ReturnType<typeof findAdvisingRequest>>>;
+
+/** One request cut down to what the actor may see, or null when it doesn't exist. Shared by the endpoint and the Scheduler page. */
+export async function findAdvisingRequest(db: PortalDb, actor: PortalActor, id: string) {
   const [row] = await selectRequests(db).where(eq(advisingRequests.id, id)).limit(1);
-  if (!row) return REQUEST_NOT_FOUND;
+  if (!row) return null;
   const access = accessTo(actor, row.claimedByUserId);
-  if (access === "claimed") return { status: 200, body: { request: shape(row, access) } };
+  if (access === "claimed") return claimedView(row);
   const slots = await db.select({ weekday: advisingRequestSlots.weekday, onDate: advisingRequestSlots.onDate, hour: advisingRequestSlots.hour })
     .from(advisingRequestSlots).where(eq(advisingRequestSlots.requestId, id))
     .orderBy(asc(advisingRequestSlots.onDate), asc(advisingRequestSlots.weekday), asc(advisingRequestSlots.hour));
-  if (access === "open") return { status: 200, body: { request: { ...shape(row, access), slots } } };
+  if (access === "open") return { ...openView(row), slots };
   const [[contact], notes] = await db.batch([
     db.select({ fullName: adviseeContacts.fullName, studentNumber: adviseeContacts.studentNumber, programYear: adviseeContacts.programYear, email: adviseeContacts.email, cardinalMail: adviseeContacts.cardinalMail })
       .from(adviseeContacts).where(eq(adviseeContacts.requestId, id)),
@@ -120,7 +141,7 @@ export async function readAdvisingRequest(db: PortalDb, actor: PortalActor, id: 
       .from(advisingNotes).leftJoin(users, eq(users.id, advisingNotes.authorUserId))
       .where(eq(advisingNotes.requestId, id)).orderBy(asc(advisingNotes.createdAt), asc(advisingNotes.id)),
   ]);
-  return { status: 200, body: { request: { ...shape(row, access), slots, contact: contact ?? null, notes } } };
+  return { ...fullView(row), slots, contact: contact ?? null, notes };
 }
 
 const now = () => Math.floor(Date.now() / 1000);
