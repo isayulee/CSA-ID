@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { notFound } from "next/navigation";
 import { NextResponse } from "next/server";
+import { cache } from "react";
 import { isAdministrator, type Actor } from "@/lib/admin";
 import { getCurrentAccount } from "@/lib/auth/current-user";
 import { getCurrentAdministrator } from "@/lib/auth/current-administrator";
@@ -41,12 +42,15 @@ async function loadPortalActor(db: PortalDb, user: PortalActor["user"], adminSub
   return { user: { id: user.id, googleSub: user.googleSub, name: user.name }, isPeerAdviser: Boolean(row), isAdministrator: administrator };
 }
 
-/** The signed-in User with their Portal rights; `actor` is null when they may not open the Portal. */
-export async function currentPortalAccount() {
+/**
+ * The signed-in User with their Portal rights; `actor` is null when they may not open the Portal.
+ * A page and its data loader both ask, so one server render reads the Session once.
+ */
+export const currentPortalAccount = cache(async () => {
   const account = await getCurrentAccount();
   if (!account) return null;
   return { actor: await loadPortalActor(getDb(), account.user, getBindings().ADMIN_GOOGLE_SUBS) };
-}
+});
 
 /** The Session's Peer Adviser or Administrator, or null for everyone else (§14.2). */
 export async function requirePeerAdviser(): Promise<PortalActor | null> {

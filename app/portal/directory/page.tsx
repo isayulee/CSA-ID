@@ -6,5 +6,5 @@ export const metadata = { title: "Directory", robots: { index: false, follow: fa
 
 export default async function DirectoryPage() {
   await requirePeerAdviserPage();
-  return <PortalShell area="directory" preview={false} showTasks><Directory /></PortalShell>;
+  return <PortalShell area="directory" preview={false} livePortal><Directory /></PortalShell>;
 }

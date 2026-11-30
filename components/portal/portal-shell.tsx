@@ -20,6 +20,9 @@ const administration = [
   { area: "kit-drafts", href: "/admin/kit-drafts", label: "Kit Draft reviews" },
 ] as const;
 
+/** Administrator screens open outside development; the rest still show sample data. */
+const liveAdministration = new Set<string>(["peer-advisers"]);
+
 const icons = {
   home: "M3 10l9-7 9 7v10h-6v-6H9v6H3z",
   scheduler: "M4 6h16v14H4z M8 3v6 M16 3v6 M4 11h16 M8 15h4 M8 18h7",
@@ -37,16 +40,18 @@ function Icon({ name }: { name: keyof typeof icons }) {
 
 type PortalArea = (typeof navigation)[number]["area"] | (typeof administration)[number]["area"];
 
-export function PortalShell({ area, preview, showTasks = false, children }: { area: PortalArea; preview: boolean; showTasks?: boolean; children: ReactNode }) {
+/** `livePortal`: the viewer is a Peer Adviser or Administrator, so the Portal screens already on the live site get links. */
+export function PortalShell({ area, preview, livePortal = false, children }: { area: PortalArea; preview: boolean; livePortal?: boolean; children: ReactNode }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const isAdmin = administration.some((item) => item.area === area);
   const items = navigation.filter((item) => {
-    if (item.area === "tasks") return showTasks;
-    return preview || (showTasks && "live" in item) || item.area === "profile";
+    if (item.area === "tasks" || item.area === "scheduler") return livePortal || preview;
+    return preview || (livePortal && "live" in item) || item.area === "profile";
   });
-  const hasShortcuts = preview || showTasks;
+  const hasShortcuts = preview || livePortal;
   const home = preview ? "/portal" : "/dashboard";
   const closeDrawer = () => drawer.current?.close();
+  const adminNavLabel = preview ? "Administrator preview" : "Administration";
 
   const menu = (mobile = false) => {
     const onNavigate = mobile ? () => drawer.current?.close() : undefined;
@@ -59,9 +64,9 @@ export function PortalShell({ area, preview, showTasks = false, children }: { ar
           </Link>
         ))}
       </nav>
-      {preview && <nav className={styles.adminNav} aria-label="Administrator preview">
-        <p>Administrator preview</p>
-        {administration.map((item) => <Link key={item.area} href={item.href} aria-current={area === item.area ? "page" : undefined} onClick={onNavigate}>{item.label}</Link>)}
+      {(preview || isAdmin) && <nav className={styles.adminNav} aria-label={adminNavLabel}>
+        <p>{adminNavLabel}</p>
+        {administration.filter((item) => preview || liveAdministration.has(item.area)).map((item) => <Link key={item.area} href={item.href} aria-current={area === item.area ? "page" : undefined} onClick={onNavigate}>{item.label}</Link>)}
         <Link href="/admin" onClick={onNavigate}>Abuse Reports</Link>
       </nav>}
     </>;
