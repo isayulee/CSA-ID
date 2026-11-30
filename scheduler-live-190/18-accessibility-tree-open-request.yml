@@ -1,0 +1,148 @@
+- generic [ref=f23e1]:
+  - generic [ref=f23e2]:
+    - link "Skip to content" [ref=f23e3] [cursor=pointer]:
+      - /url: "#portal-main"
+    - complementary [ref=f23e4]:
+      - link "Peer Adviser Portal" [ref=f23e5] [cursor=pointer]:
+        - /url: /dashboard
+        - text: Peer AdviserPortal
+      - navigation "Portal" [ref=f23e6]:
+        - link "Scheduler" [ref=f23e7] [cursor=pointer]:
+          - /url: /portal/scheduler
+        - link "Tasks" [ref=f23e8] [cursor=pointer]:
+          - /url: /portal/tasks
+        - link "Profile" [ref=f23e9] [cursor=pointer]:
+          - /url: /dashboard
+    - main [ref=f23e10]:
+      - generic [ref=f23e29]:
+        - generic [ref=f23e30]:
+          - heading "Scheduler" [level=1] [ref=f23e31]
+          - paragraph [ref=f23e32]: Advising Requests from the intake Sheet. Claim one to see the Advisee's details and plan the session.
+        - form "Filter Advising Requests" [ref=f23e33]:
+          - generic [ref=f23e34]:
+            - text: Status
+            - combobox "Status" [ref=f23e35]:
+              - option "Any status" [selected]
+              - option "Pending"
+              - option "Rescheduled"
+              - option "Done"
+              - option "Cancelled"
+              - option "No Peer Adviser Available"
+              - option "No Response from Advisee"
+          - generic [ref=f23e36]:
+            - text: Course
+            - combobox "Course" [ref=f23e37]:
+              - option "Any Course" [selected]
+              - option "CHM11-3L · Chemistry Lab"
+              - option "CS101 · Programming 1"
+              - option "MATH146 · Calculus 1"
+          - generic [ref=f23e38]:
+            - text: Campus
+            - combobox "Campus" [ref=f23e39]:
+              - option "Any Campus" [selected]
+              - option "Intramuros"
+              - option "Makati"
+          - generic [ref=f23e40]:
+            - text: Claimed by
+            - combobox "Claimed by" [ref=f23e41]:
+              - option "Anyone or no one" [selected]
+              - option "Me"
+              - option "Unclaimed"
+              - option "Bea Cruz"
+          - button "Show requests" [ref=f23e43] [cursor=pointer]
+        - generic [ref=f23e44]:
+          - generic [ref=f23e45]:
+            - paragraph [ref=f23e46]: 5 Advising Requests
+            - region "Advising Requests" [ref=f23e47]:
+              - table [ref=f23e48]:
+                - rowgroup [ref=f23e49]:
+                  - row [ref=f23e50]:
+                    - columnheader "Course" [ref=f23e51]
+                    - columnheader "Campus" [ref=f23e52]
+                    - columnheader "Status" [ref=f23e53]
+                    - columnheader "Claimed by" [ref=f23e54]
+                    - columnheader "Submitted" [ref=f23e55]
+                - rowgroup [ref=f23e56]:
+                  - row [ref=f23e57]:
+                    - rowheader "CHM11-3L" [ref=f23e58]:
+                      - link "CHM11-3L" [ref=f23e59] [cursor=pointer]:
+                        - /url: /portal/scheduler?request=verify-r4
+                    - cell "Makati" [ref=f23e60]
+                    - cell "Pending" [ref=f23e61]
+                    - cell "Bea Cruz" [ref=f23e62]
+                    - cell "—" [ref=f23e63]
+                  - row [ref=f23e64]:
+                    - rowheader "MATH146 Derivatives" [ref=f23e65]:
+                      - link "MATH146 Derivatives" [ref=f23e66] [cursor=pointer]:
+                        - /url: /portal/scheduler?request=verify-r3
+                        - text: MATH146
+                        - generic [ref=f23e67]: Derivatives
+                    - cell "Intramuros" [ref=f23e68]
+                    - cell "Rescheduled" [ref=f23e69]
+                    - cell "You" [ref=f23e70]
+                    - cell [ref=f23e71]:
+                      - time [ref=f23e72]: Nov 27, 2026
+                  - row [ref=f23e73]:
+                    - rowheader "CS101 Loops and arrays" [ref=f23e74]:
+                      - link "CS101 Loops and arrays" [ref=f23e75] [cursor=pointer]:
+                        - /url: /portal/scheduler?request=verify-r2
+                        - text: CS101
+                        - generic [ref=f23e76]: Loops and arrays
+                    - cell "Makati" [ref=f23e77]
+                    - cell "Pending" [ref=f23e78]
+                    - cell "Unclaimed" [ref=f23e79]
+                    - cell [ref=f23e80]:
+                      - time [ref=f23e81]: Nov 27, 2026
+                  - row [ref=f23e82]:
+                    - rowheader "MATH146" [ref=f23e83]:
+                      - link "MATH146" [ref=f23e84] [cursor=pointer]:
+                        - /url: /portal/scheduler?request=verify-r1
+                    - cell "Intramuros" [ref=f23e85]
+                    - cell "Pending" [ref=f23e86]
+                    - cell "Bea Cruz" [ref=f23e87]
+                    - cell "—" [ref=f23e88]
+                  - row [ref=f23e89]:
+                    - rowheader "MATH146 Integrals" [ref=f23e90]:
+                      - link "MATH146 Integrals" [ref=f23e91] [cursor=pointer]:
+                        - /url: /portal/scheduler?request=verify-r5
+                        - text: MATH146
+                        - generic [ref=f23e92]: Integrals
+                    - cell "Intramuros" [ref=f23e93]
+                    - cell "Done" [ref=f23e94]
+                    - cell "You" [ref=f23e95]
+                    - cell [ref=f23e96]:
+                      - time [ref=f23e97]: Nov 25, 2026
+          - region "CS101" [ref=f23e98]:
+            - generic [ref=f23e99]:
+              - heading "CS101" [active] [level=2] [ref=f23e100]
+              - link "Close" [ref=f23e101] [cursor=pointer]:
+                - /url: /portal/scheduler
+            - generic [ref=f23e102]:
+              - generic [ref=f23e103]:
+                - term [ref=f23e104]: Status
+                - definition [ref=f23e105]: Pending
+              - generic [ref=f23e106]:
+                - term [ref=f23e107]: Campus
+                - definition [ref=f23e108]: Makati
+              - generic [ref=f23e109]:
+                - term [ref=f23e110]: Claimed by
+                - definition [ref=f23e111]: Nobody yet
+              - generic [ref=f23e112]:
+                - term [ref=f23e113]: Topic
+                - definition [ref=f23e114]: Loops and arrays
+              - generic [ref=f23e115]:
+                - term [ref=f23e116]: Attendees
+                - definition [ref=f23e117]: "3"
+              - generic [ref=f23e118]:
+                - term [ref=f23e119]: Free days
+                - definition [ref=f23e120]: Tuesday
+              - generic [ref=f23e121]:
+                - term [ref=f23e122]: Free times
+                - definition [ref=f23e123]: 9am-12nn
+            - generic [ref=f23e124]:
+              - heading "Free-time slots" [level=3] [ref=f23e125]
+              - list [ref=f23e126]:
+                - listitem [ref=f23e127]: Tuesday · 09:00
+                - listitem [ref=f23e128]: Tuesday · 10:00
+            - button "Claim this request" [ref=f23e130] [cursor=pointer]
+  - alert [ref=f23e131]
