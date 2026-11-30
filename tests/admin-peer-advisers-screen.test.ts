@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { peerAdvisers, users } from "@/lib/db/schema";
+import { courses, peerAdvisers, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -31,6 +31,7 @@ beforeAll(async () => {
   await t.db.insert(peerAdvisers).values({ userId: "ren", campusId: "makati", officerPosition: "Coordinator", officerOrder: 1 });
   await seedUser("una", "Una Cruz");
   await seedUser("bo", "bo Lim");
+  await t.db.insert(courses).values([{ code: "MATH146", title: "Calculus 1" }, { code: "CS210", title: "Data Structures" }]);
 });
 afterAll(() => t.dispose());
 beforeEach(() => {
@@ -71,7 +72,7 @@ describe("listPeerAdviserApprovals", () => {
     expect(await listPeerAdviserApprovals({ db: t.db, adminSubs: ADMIN_SUBS }, actor("una"))).toMatchObject({ status: 401 });
   });
 
-  it("lists Users awaiting approval, approved Peer Advisers with Campus and Officer position, and the Campuses, each by name", async () => {
+  it("lists Users awaiting approval, approved Peer Advisers with Campus and Officer position, the Campuses by name, and the Courses by code", async () => {
     const result = await listPeerAdviserApprovals({ db: t.db, adminSubs: ADMIN_SUBS }, actor("admin"));
     expect(result).toEqual({
       status: 200,
@@ -86,6 +87,7 @@ describe("listPeerAdviserApprovals", () => {
           { id: "ana", name: "Ana Reyes", email: "ana@example.test", campusId: "intramuros", officerPosition: null, officerOrder: null },
           { id: "ren", name: "Ren Mendoza", email: "ren@example.test", campusId: "makati", officerPosition: "Coordinator", officerOrder: 1 },
         ],
+        courses: [{ code: "CS210", title: "Data Structures" }, { code: "MATH146", title: "Calculus 1" }],
       },
     });
   });

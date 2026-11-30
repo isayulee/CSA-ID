@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, exists, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
-import { adminAuditLog, advisingRequests, campuses, peerAdvisers, projectMembers, taskAssignees, users } from "@/lib/db/schema";
+import { adminAuditLog, advisingRequests, campuses, courses, peerAdvisers, projectMembers, taskAssignees, users } from "@/lib/db/schema";
 import { portalFail, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { auditColumns } from "./audit";
 import { constraintFailed } from "./batch";
@@ -53,6 +53,8 @@ export type PeerAdviserApprovals = {
   unapprovedUsers: ApprovalsUser[];
   advisers: (ApprovalsUser & { campusId: string; officerPosition: string | null; officerOrder: number | null })[];
   campuses: { id: string; name: string }[];
+  /** The shared Course list, for editing, merging and deleting Courses. */
+  courses: { code: string; title: string }[];
 };
 
 /** The Peer Adviser approvals screen's data, each list by name. Administrators only. */
@@ -60,14 +62,15 @@ export async function listPeerAdviserApprovals({ db, adminSubs }: PortalAdminDep
   Promise<{ status: 401; body: { error: string } } | { status: 200; body: PeerAdviserApprovals }> {
   if (!isAdministrator(actor, adminSubs)) return { status: 401, body: { error: "Unauthorized" } };
   const person = { id: users.id, name: users.name, email: users.email };
-  const [campusRows, unapprovedUsers, advisers] = await Promise.all([
+  const [campusRows, unapprovedUsers, advisers, courseRows] = await Promise.all([
     db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(caseless(campuses.name)),
     db.select(person).from(users).leftJoin(peerAdvisers, eq(peerAdvisers.userId, users.id))
       .where(isNull(peerAdvisers.userId)).orderBy(caseless(users.name), users.email),
     db.select({ ...person, campusId: peerAdvisers.campusId, officerPosition: peerAdvisers.officerPosition, officerOrder: peerAdvisers.officerOrder })
       .from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(caseless(users.name), users.email),
+    db.select({ code: courses.code, title: courses.title }).from(courses).orderBy(asc(courses.code)),
   ]);
-  return { status: 200, body: { campuses: campusRows, unapprovedUsers, advisers } };
+  return { status: 200, body: { campuses: campusRows, unapprovedUsers, advisers, courses: courseRows } };
 }
 
 /** Approves a User as a Peer Adviser on a Campus: the `peer_advisers` row and its audit entry in one batch (§14.2). */
