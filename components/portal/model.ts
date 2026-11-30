@@ -30,7 +30,6 @@ export type Kit = { id: string; course: string; year: number; term: number; titl
 export type KitDraft = Kit & { author: string; base: string; state: "pending" | "approved" | "rejected"; note: string };
 export type PreviewState = { addedCourses?: Course[]; advisers: Adviser[]; requests: AdvisingRequest[]; kits: Kit[]; drafts: KitDraft[] };
 export const peerId = "alex";
-export const candidates = [{ id: "sam", name: "Sam Rivera" }, { id: "mika", name: "Mika Tan" }];
 const sampleDay = "2026-11-25";
 
 const seed: PreviewState = {

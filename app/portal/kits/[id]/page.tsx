@@ -15,7 +15,7 @@ export default async function TeachingKitPage({ params }: { params: Promise<{ id
   const result = await readKit(getDb(), actor, id).catch(() => null);
   if (result?.status === 404) notFound();
 
-  return <PortalShell area="kits" preview={false} showTasks>
+  return <PortalShell area="kits" preview={false} livePortal>
     <Link href="/portal/kits">All Teaching Kits</Link>
     {result && "kit" in result.body ? <KitContents detail={result.body} /> :
       <section className={styles.sectionHeading}>

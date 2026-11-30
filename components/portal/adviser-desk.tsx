@@ -6,7 +6,7 @@ import { DashboardEditor, type DashboardData } from "@/components/dashboard-edit
 import { AvailabilityGrid } from "./people";
 import { MyTasksPrototype, TasksPrototype } from "./tasks-prototype";
 import { KitDraftDialog, validMaterialLink } from "./teaching-kits";
-import { academicTerm, campuses, courses, getPreview, getSeed, peerId, statuses, subscribe, updatePreview, weekdays, type Adviser, type AdvisingRequest, type Course, type Kit, type PreviewState } from "./model";
+import { academicTerm, campuses, courses, getPreview, getSeed, peerId, subscribe, updatePreview, type Adviser, type Course, type Kit, type PreviewState } from "./model";
 import styles from "./adviser-desk.module.css";
 
 const screens = [
@@ -239,59 +239,6 @@ function Home({ adviser, kits, openKit }: { adviser?: Adviser; kits: readonly Ki
   </div>;
 }
 
-function displaySlot(slot: string) {
-  const [day, hour] = slot.split("-").map(Number);
-  return `${weekdays[day]?.slice(0, 3)} ${String(hour).padStart(2, "0")}:00`;
-}
-
-type SheetRequest = Pick<AdvisingRequest, "id" | "course" | "campus" | "topic" | "sheet" | "status" | "date" | "time" | "slots">;
-
-function ReadOnlyScheduler({ advisers, requests, availableCourses, requestId }: {
-  advisers: readonly Adviser[];
-  requests: readonly SheetRequest[];
-  availableCourses: readonly Course[];
-  requestId?: string;
-}) {
-  const initial = requests.find((request) => request.id === requestId);
-  const [sheet, setSheet] = useState<AdvisingRequest["sheet"]>(initial?.sheet ?? "schedule");
-  const [course, setCourse] = useState("");
-  const [campus, setCampus] = useState("");
-  const [selected, setSelected] = useState<SheetRequest | undefined>(initial);
-  const rows = requests.filter((request) => request.sheet === sheet && (!course || course === request.course) && (!campus || campus === request.campus));
-  const available = selected ? advisers.filter((adviser) => adviser.campus === selected.campus && adviser.courses.includes(selected.course))
-    .map((adviser) => ({ adviser, slots: selected.slots.filter((slot) => adviser.slots.includes(slot)) }))
-    .filter(({ slots }) => slots.length > 0).sort((a, b) => b.slots.length - a.slots.length || a.adviser.name.localeCompare(b.adviser.name)) : [];
-
-  return <>
-    <div className={styles.heading}><h1>Scheduler</h1><p>View the schedule sheets and check Peer Adviser Availability.</p></div>
-    <div className={styles.sheetControls}>
-      <div className={styles.tabs} role="group" aria-label="Schedule sheet">
-        <button type="button" aria-pressed={sheet === "schedule"} onClick={() => setSheet("schedule")}>Sheet View</button>
-        <button type="button" aria-pressed={sheet === "plan-ahead"} onClick={() => setSheet("plan-ahead")}>Plan Ahead</button>
-      </div>
-      <span className={styles.readOnly}>Read-only</span>
-    </div>
-    <div className={styles.filters}>
-      <label>Course<select value={course} onChange={(event) => setCourse(event.target.value)}><option value="">All Courses</option>{availableCourses.map(({ code }) => <option key={code}>{code}</option>)}</select></label>
-      <label>Campus<select value={campus} onChange={(event) => setCampus(event.target.value)}><option value="">All Campuses</option>{campuses.map((item) => <option key={item}>{item}</option>)}</select></label>
-    </div>
-    {rows.length ? <div className={styles.sheetTable} tabIndex={0} role="region" aria-label="Schedule sheet">
-      <table><thead><tr><th scope="col">Session</th><th scope="col">Date and time</th><th scope="col">Campus</th><th scope="col">Status</th></tr></thead>
-        <tbody>{rows.map((request) => <tr key={request.id}>
-          <th scope="row"><button type="button" onClick={() => setSelected(request)} aria-haspopup="dialog"><span>{request.topic}<small>{request.course}</small></span><Icon name="arrow" /></button></th>
-          <td>{request.date ? <time dateTime={request.date}>{request.date}{request.time ? ` · ${request.time}` : ""}</time> : "To be set"}</td>
-          <td>{request.campus}</td><td>{statuses[request.status]}</td>
-        </tr>)}</tbody>
-      </table>
-    </div> : <p className={styles.empty}>No rows match these filters.</p>}
-    {selected && <QuickPreview title="Available Peer Advisers" close={() => setSelected(undefined)}>
-      <p className={styles.metadata}>{selected.course} · {selected.campus}</p>
-      {available.length > 0 ? <ul className={styles.availabilityMatches}>{available.map(({ adviser, slots }) => <li key={adviser.id}><strong>{adviser.name}</strong><small>{slots.map(displaySlot).join(" · ")}</small></li>)}</ul> :
-        <p>{selected.slots.length ? "No Peer Advisers have overlapping hours for this Course and Campus." : "This row has no usable time slots to compare."}</p>}
-    </QuickPreview>}
-  </>;
-}
-
 function Avatar({ adviser, photo, large }: { adviser: Adviser; photo: string | null; large?: boolean }) {
   const initials = adviser.name.split(/\s+/).slice(0, 2).map((name) => name[0]).join("");
   return <span aria-hidden="true" className={styles.avatar} data-large={large || undefined}
@@ -417,11 +364,10 @@ function Settings({ adviser, photo, availableCourses }: { adviser: Adviser; phot
   </>;
 }
 
-export function AdviserDesk({ area, kitId, editKit, requestId, profileEditor, tasksPrototype }: {
+export function AdviserDesk({ area, kitId, editKit, profileEditor, tasksPrototype }: {
   area: Area;
   kitId?: string;
   editKit?: boolean;
-  requestId?: string;
   profileEditor?: DashboardData | null;
   tasksPrototype?: React.ComponentProps<typeof TasksPrototype>;
 }) {
@@ -454,7 +400,6 @@ export function AdviserDesk({ area, kitId, editKit, requestId, profileEditor, ta
         {area === "home" && <><Home adviser={adviser} kits={state.kits} openKit={setKit} /><MyTasksPrototype /></>}
         {area === "tasks" && tasksPrototype && <TasksPrototype key={`${tasksPrototype.boardId ?? ""}:${tasksPrototype.taskId ?? ""}`} {...tasksPrototype} />}
         {area === "kits" && <Library state={state} availableCourses={availableCourses} kitId={kitId} editKit={editKit} open={setKit} />}
-        {area === "scheduler" && <ReadOnlyScheduler key={requestId} advisers={state.advisers} requests={state.requests} availableCourses={availableCourses} requestId={requestId} />}
         {area === "directory" && <Directory advisers={state.advisers} photo={photo} availableCourses={availableCourses} />}
         {area === "me" && (adviser ? <Settings adviser={adviser} photo={photo} availableCourses={availableCourses} /> : <><h1>Settings</h1><p>Peer Adviser approval is required to edit Availability.</p></>)}
         {area === "profile" && (profileEditor ? <div className={styles.profileWorkspace}>

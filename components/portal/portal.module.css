@@ -165,6 +165,9 @@
 .fieldset { border: 0; margin: 0; padding: 0; }
 .fieldset legend { margin-bottom: 8px; font-weight: 700; }
 .error { color: var(--deep); font-weight: 700; }
+.actionResult { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+.actionResult p { margin: 0; }
+.actionResult:has(p:not(:empty)) { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .kitDialog { color: var(--text); background: var(--panel); border: 1px solid var(--rule); border-radius: 15px; width: min(660px, calc(100% - 24px)); max-height: calc(100svh - 30px); padding: 0; box-shadow: 0 24px 58px #32141538; }
 .kitDialog::backdrop, .drawer::backdrop { background: #29181980; }
 .kitDialog header { padding: 20px 24px; background: var(--tint); border-bottom: 1px solid var(--rule); }
