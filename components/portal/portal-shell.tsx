@@ -11,7 +11,7 @@ const navigation = [
   { area: "tasks", href: "/portal/tasks", label: "Tasks" },
   { area: "kits", href: "/portal/kits", label: "Teaching Kits" },
   { area: "directory", href: "/portal/directory", label: "Directory" },
-  { area: "me", href: "/portal/me", label: "Settings" },
+  { area: "me", href: "/portal/me", label: "Settings", live: true },
   { area: "profile", href: "/dashboard", label: "Profile" },
 ] as const;
 
@@ -42,7 +42,7 @@ export function PortalShell({ area, preview, showTasks = false, children }: { ar
   const isAdmin = administration.some((item) => item.area === area);
   const items = navigation.filter((item) => {
     if (item.area === "tasks") return showTasks;
-    return preview || item.area === "profile";
+    return preview || (showTasks && "live" in item) || item.area === "profile";
   });
   const hasShortcuts = preview || showTasks;
   const home = preview ? "/portal" : "/dashboard";
