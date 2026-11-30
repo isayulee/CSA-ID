@@ -317,11 +317,11 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 5px 16px;
-  color: var(--muted);
+  color: var(--muted, var(--secondary));
   font-size: 14px;
 }
 .availabilitySummary > span { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
-.availabilityScroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.availabilityScroll { overflow-x: auto; border: 1px solid var(--line, var(--rule)); border-radius: 8px; }
 .availabilityTable {
   width: 100%;
   min-width: 318px;
@@ -331,10 +331,10 @@
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.availabilityTable :is(th, td) { padding: 0; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+.availabilityTable :is(th, td) { padding: 0; border-bottom: 1px solid var(--line, var(--rule)); border-right: 1px solid var(--line, var(--rule)); }
 .availabilityTable tr > :last-child { border-right: 0; }
 .availabilityTable tbody tr:last-child > * { border-bottom: 0; }
-.availabilityTable th { background: var(--soft); font-size: 12px; font-weight: 650; }
+.availabilityTable th { background: var(--soft, var(--tint)); font-size: 12px; font-weight: 650; }
 .availabilityTable thead th { height: 36px; }
 .availabilityTable th:first-child { width: clamp(52px, 9vw, 78px); }
 .availabilityTable abbr { text-decoration: none; }
@@ -345,11 +345,11 @@
   border: 0;
   display: grid;
   place-items: center;
-  background: var(--surface);
+  background: var(--surface, var(--panel));
   color: #fff8f2;
   cursor: crosshair;
 }
-.availabilityTable button[aria-pressed="true"] { background: var(--button); }
+.availabilityTable button[aria-pressed="true"] { background: var(--button, var(--crimson)); }
 .availabilityTable button[aria-pressed="true"] > span {
   width: 10px;
   height: 6px;
@@ -358,13 +358,13 @@
   transform: rotate(-45deg) translateY(-1px);
 }
 .availabilityTable button:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--focus, var(--deep));
   outline-offset: -3px;
-  box-shadow: inset 0 0 0 5px var(--surface);
+  box-shadow: inset 0 0 0 5px var(--surface, var(--panel));
 }
 @media (hover: hover) {
-  .availabilityTable button:hover { box-shadow: inset 0 0 0 1px var(--control); }
-  .availabilityTable button:hover:focus-visible { box-shadow: inset 0 0 0 5px var(--surface); }
+  .availabilityTable button:hover { box-shadow: inset 0 0 0 1px var(--control, var(--rule)); }
+  .availabilityTable button:hover:focus-visible { box-shadow: inset 0 0 0 5px var(--surface, var(--panel)); }
 }
 @media (forced-colors: active) {
   .availabilityTable button[aria-pressed="true"] {

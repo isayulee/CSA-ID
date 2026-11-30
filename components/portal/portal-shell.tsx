@@ -11,7 +11,7 @@ const navigation = [
   { area: "tasks", href: "/portal/tasks", label: "Tasks" },
   { area: "kits", href: "/portal/kits", label: "Teaching Kits" },
   { area: "directory", href: "/portal/directory", label: "Directory", live: true },
-  { area: "me", href: "/portal/me", label: "Settings" },
+  { area: "me", href: "/portal/me", label: "Settings", live: true },
   { area: "profile", href: "/dashboard", label: "Profile" },
 ] as const;
 
