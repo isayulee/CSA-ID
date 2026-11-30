@@ -55,7 +55,7 @@ const approveKitDraftInput = z.object({ versionId });
 const rejectKitDraftInput = z.object({ versionId, note: z.string().trim().min(1).max(1000) });
 
 const UNAUTHORIZED = portalFail(401, "Unauthorized");
-const KIT_NOT_FOUND = portalFail(404, "Teaching Kit not found");
+const KIT_NOT_FOUND = { status: 404, body: { error: "Teaching Kit not found" } };
 const DRAFT_NOT_FOUND = portalFail(404, "Kit Draft not found");
 const ALREADY_REVIEWED = portalFail(409, "This Kit Draft has already been reviewed");
 const FILE_GONE = portalFail(400, "Upload the PDF again; it is no longer stored");
@@ -212,7 +212,7 @@ export async function listKits(db: PortalDb, actor: PortalActor, url: URL): Prom
  * with no approved version is hidden from everyone but its draft authors and
  * Administrators (§14.9).
  */
-export async function readKit(db: PortalDb, actor: PortalActor, id: string): Promise<PortalResult> {
+export async function readKit(db: PortalDb, actor: PortalActor, id: string) {
   const [kit] = await db.select({ ...kitSummary, currentVersionId: teachingKits.currentVersionId }).from(teachingKits).where(eq(teachingKits.id, id)).limit(1);
   if (!kit) return KIT_NOT_FOUND;
   const [[current], [mine]] = await Promise.all([
