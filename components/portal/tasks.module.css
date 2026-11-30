@@ -36,7 +36,7 @@
   width: fit-content;
   color: var(--deep);
 }
-.project, .column {
+.column {
   min-width: 0;
   border: 1px solid var(--rule);
   border-radius: 12px;
@@ -44,28 +44,32 @@
 }
 .project {
   display: grid;
-  gap: 14px;
+  min-width: 0;
+  padding: 10px 12px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
   background: var(--panel);
 }
-.boardList {
-  display: grid;
-  border-top: 1px solid var(--rule);
-}
-.boardRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
+.project h3 { padding-inline: 8px; }
+.project > p { padding: 10px 8px; color: var(--secondary); }
+.boardList, .boardRow { display: grid; }
 .boardRow + .boardRow { border-top: 1px solid var(--rule); }
-.boardRow .controls { margin-block: 4px; }
-.boardRow a { font-weight: 650; }
+.boardRow .controls { margin: 0 8px 8px; }
+.tasks .boardRow > a {
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 650;
+}
+.boardRow > a:hover { background: var(--tint); }
 .projectEditor {
   border-top: 1px solid var(--rule);
-  padding-top: 14px;
+  padding: 12px 8px 8px;
 }
 .projectEditor .nameForm { max-width: 420px; }
+.projectFeedback { margin-top: 8px; color: var(--secondary); }
+.boardRow .projectFeedback { margin: 0 8px 8px; }
+.projectFeedback [role="alert"] { color: var(--crimson); }
 
 .boardControls {
   display: flex;

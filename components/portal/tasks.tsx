@@ -12,22 +12,21 @@ function useTaskChanges() {
   const active = useRef(false);
   const [saving, setSaving] = useState(false);
   const [refreshing, startTransition] = useTransition();
-  const [message, setMessage] = useState("");
-  const [failed, setFailed] = useState(false);
-  async function change(endpoint: string, payload: object, { nextPage, onSaved }: {
+  const [result, setResult] = useState<{ message: string; failed: boolean; target?: string } | null>(null);
+  async function change(endpoint: string, payload: object, { nextPage, onSaved, feedback }: {
     nextPage?: string;
     onSaved?: () => void;
+    feedback?: { target: string; success: string };
   } = {}) {
     if (active.current || refreshing) return false;
     active.current = true;
     setSaving(true);
-    setMessage("");
+    setResult(null);
     try {
       await portalRequest(`/api/portal/tasks/${endpoint}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      setFailed(false);
-      setMessage("Saved.");
+      setResult({ message: feedback?.success ?? "Saved.", failed: false, target: feedback?.target });
       onSaved?.();
       startTransition(() => {
         if (nextPage) router.push(nextPage);
@@ -35,16 +34,15 @@ function useTaskChanges() {
       });
       return true;
     } catch (error) {
-      setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Try again.");
+      setResult({ message: error instanceof Error ? error.message : "Try again.", failed: true, target: feedback?.target });
       return false;
     } finally {
       active.current = false;
       setSaving(false);
     }
   }
-  return { change, busy: saving || refreshing, clearStatus: () => setMessage(""),
-    status: message && <p role={failed ? "alert" : "status"}>{message}</p> };
+  return { change, busy: saving || refreshing, clearStatus: () => setResult(null),
+    statusTarget: result?.target, status: result && <p role={result.failed ? "alert" : "status"}>{result.message}</p> };
 }
 
 function NameForm({ label, button, initial, maxLength, disabled, primary, submit }: {
@@ -54,18 +52,26 @@ function NameForm({ label, button, initial, maxLength, disabled, primary, submit
   return <form className={styles.nameForm} onSubmit={async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const name = String(new FormData(form).get("name")).trim();
-    if (await submit(name) && initial === undefined) form.reset();
+    const name = String(new FormData(form).get("name"));
+    if (await submit(name.trim()) && initial === undefined && new FormData(form).get("name") === name) form.reset();
   }}>
     <label>{label} <input name="name" defaultValue={initial} maxLength={maxLength} required /></label>
     <button className={primary ? styles.primary : undefined} disabled={disabled}>{button}</button>
   </form>;
 }
 
+const defaultBoardIds = new Set(["board-peer-advisers", "board-student-assistants", "board-officers"]);
+
 export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
-  const { change, busy, clearStatus, status } = useTaskChanges();
+  const { change, busy, clearStatus, status, statusTarget } = useTaskChanges();
   const [editing, setEditing] = useState(false);
   const canEdit = projects.some((project) => project.manage);
+  function moveBoard(boardId: string, label: string, direction: -1 | 1) {
+    return change("structure", { action: "move-board", boardId, direction }, {
+      feedback: { target: boardId, success: `${label} moved ${direction === -1 ? "up" : "down"}.` },
+    });
+  }
+
   return <div className={styles.tasks}>
     <header className={styles.projectsHeader}>
       <h1>Tasks</h1>
@@ -79,25 +85,34 @@ export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
     </header>
     <section className={styles.projects} aria-labelledby="task-projects">
       <h2 id="task-projects">Projects</h2>
-      {status}
       <div id="task-project-list" className={styles.projectList}>
         {projects.length === 0 && <p>You have no Projects yet.</p>}
         {projects.map((project) => <section className={styles.project} key={project.id}>
           <h3>{project.name}</h3>
           {project.boards.length ? <ul className={styles.boardList}>
-            {project.boards.map((board, index) => <li className={styles.boardRow} key={board.id}>
-              <Link href={`/portal/tasks/${encodeURIComponent(board.id)}`}>{board.name}</Link>
-              {editing && project.manage && project.boards.length > 1 && <div className={styles.controls}>
-                <button disabled={busy || index === 0} aria-label={`Move Board up: ${board.name}`}
-                  onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: -1 })}>Move Board up</button>
-                <button disabled={busy || index === project.boards.length - 1} aria-label={`Move Board down: ${board.name}`}
-                  onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: 1 })}>Move Board down</button>
-              </div>}
-            </li>)}
+            {project.boards.map((board, index) => {
+              const isDefaultName = defaultBoardIds.has(board.id) && board.name === "Board";
+              const label = isDefaultName ? `${project.name} Board` : board.name;
+              const accessibleName = isDefaultName ? label : `${label} in ${project.name}`;
+              return <li className={styles.boardRow} key={board.id}>
+                <Link href={`/portal/tasks/${encodeURIComponent(board.id)}`}
+                  aria-label={isDefaultName ? undefined : accessibleName}>{label}</Link>
+                {editing && project.manage && project.boards.length > 1 && <div className={styles.controls}>
+                  <button disabled={busy || index === 0} aria-label={`Move Board up, ${accessibleName}`}
+                    onClick={() => moveBoard(board.id, label, -1)}>Move Board up</button>
+                  <button disabled={busy || index === project.boards.length - 1} aria-label={`Move Board down, ${accessibleName}`}
+                    onClick={() => moveBoard(board.id, label, 1)}>Move Board down</button>
+                </div>}
+                {statusTarget === board.id && <div className={styles.projectFeedback}>{status}</div>}
+              </li>;
+            })}
           </ul> : <p>No Boards in this Project.</p>}
-          {editing && project.manage && <div className={styles.projectEditor}>
+          {project.manage && <div className={styles.projectEditor} hidden={!editing}>
             <NameForm label="Board name" button="Create Board" maxLength={64} disabled={busy} primary
-              submit={(name) => change("structure", { action: "create-board", projectId: project.id, name })} />
+              submit={(name) => change("structure", { action: "create-board", projectId: project.id, name }, {
+                feedback: { target: project.id, success: `Created ${name}.` },
+              })} />
+            {statusTarget === project.id && <div className={styles.projectFeedback}>{status}</div>}
           </div>}
         </section>)}
       </div>
