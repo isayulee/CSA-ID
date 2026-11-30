@@ -55,6 +55,13 @@ beforeEach(() => {
   state.bindings = { ADMIN_GOOGLE_SUBS: "sub-admin" };
 });
 
+it("returns a 404 from the Settings page for signed-out and plain Users", async () => {
+  const { default: page } = await import("@/app/portal/me/page");
+  await expect(page()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  await signIn("una");
+  await expect(page()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+});
+
 describe("Course list", () => {
   it("is closed to a User who isn't approved", async () => {
     await signIn("una");
@@ -117,13 +124,13 @@ describe("a Peer Adviser's own Campus, courses taught and Availability", () => {
     expect(await availability("ana")).toEqual(["2-10"]);
   });
 
-  it("never lets Peer Adviser A change B's courses or Availability", async () => {
+  it("never lets Peer Adviser A change B's Campus, Courses or Availability", async () => {
     await t.db.insert(peerAdviserCourses).values({ userId: "ben", courseCode: "CS210" });
     await t.db.insert(peerAdviserAvailability).values({ userId: "ben", weekday: 3, hour: 14 });
     await signIn("ana");
-    await myCourses.POST(post("/api/portal/me/courses", { userId: "ben", courseCodes: ["MATH146"] }));
-    await myAvailability.POST(post("/api/portal/me/availability", { userId: "ben", slots: [{ weekday: 4, hour: 9 }] }));
-    await myCampus.POST(post("/api/portal/me/campus", { userId: "ben", campusId: "intramuros" }));
+    expect((await myCourses.POST(post("/api/portal/me/courses", { userId: "ben", courseCodes: ["MATH146"] }))).status).toBe(200);
+    expect((await myAvailability.POST(post("/api/portal/me/availability", { userId: "ben", slots: [{ weekday: 4, hour: 9 }] }))).status).toBe(200);
+    expect((await myCampus.POST(post("/api/portal/me/campus", { userId: "ben", campusId: "intramuros" }))).status).toBe(200);
     expect(await taught("ben")).toEqual(["CS210"]);
     expect(await availability("ben")).toEqual(["3-14"]);
     expect((await t.db.select().from(peerAdvisers).where(eq(peerAdvisers.userId, "ben")))[0].campusId).toBe("makati");
