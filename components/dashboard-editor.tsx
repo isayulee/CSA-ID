@@ -280,6 +280,7 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
           <div><strong>{initial.user.name || initial.user.email}</strong><br /><small>{initial.user.email}</small></div>
           <div className={styles.flex}>
             {initial.canReviewReports && <Link className={styles.secondary} href="/admin">Abuse Reports</Link>}
+            {initial.canReviewReports && <Link className={styles.secondary} href="/admin/peer-advisers">Peer Adviser approvals</Link>}
             <a className={styles.secondary} href="/api/profile/export" download>Export my data</a>
             <button className={styles.secondary} disabled={busy} type="button" onClick={deleteAccount}>Delete account</button>
             <form action="/logout" method="post"><button className={styles.secondary} type="submit">Sign out</button></form>
