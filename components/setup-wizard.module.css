@@ -1,0 +1,86 @@
+.steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 6px;
+  border-top: 3px solid var(--rule);
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.steps li[aria-current],
+.steps li[data-complete] {
+  border-color: var(--crimson);
+}
+
+.steps li[aria-current] {
+  color: var(--deep);
+  font-weight: 700;
+}
+
+.steps li > span:first-child {
+  display: grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+
+.steps li[aria-current] > span:first-child {
+  background: var(--crimson);
+  color: white;
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+
+.status {
+  margin: 0;
+}
+
+.status:empty {
+  height: 0;
+  margin-bottom: -20px;
+}
+
+.panel strong {
+  overflow-wrap: anywhere;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .steps li {
+    justify-content: center;
+  }
+
+  .steps li > span:nth-child(2) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
