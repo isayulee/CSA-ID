@@ -4,50 +4,64 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import styles from "./scheduler.module.css";
 
-/** Claims or gives back one Advising Request through its Portal endpoint, then reloads the page's data. */
-export function SchedulerAction({ action, requestId }: { action: "claim" | "give-back"; requestId: string }) {
+/**
+ * Posts to one Advising Request endpoint, then reloads the page's data. `stale` means someone else changed
+ * the request (409), it left the viewer's hands (403) or it is gone (404): reloading at once would remove the
+ * message with the control, so the Peer Adviser reloads when they've read it.
+ */
+export function useRequestPost(endpoint: string) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
-  const busy = sending || refreshing;
   const reload = () => startRefresh(() => router.refresh());
 
-  async function send() {
+  async function post(body: object) {
     setError(null);
     setStale(false);
     setSending(true);
     try {
-      const response = await fetch(`/api/portal/advising-requests/${action}`, {
+      const response = await fetch(`/api/portal/advising-requests/${endpoint}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ requestId }),
+        body: JSON.stringify(body),
       });
-      if (response.ok) return reload();
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      setError(body.error ?? "That didn't work. Try again.");
-      // Someone else changed the request. Reloading now would remove this message with the button,
-      // so the Peer Adviser reloads when they've read it.
+      if (response.ok) {
+        reload();
+        return true;
+      }
+      const answer = await response.json().catch(() => ({})) as { error?: string };
+      setError(answer.error ?? "That didn't work. Try again.");
       setStale(response.status === 409 || response.status === 403 || response.status === 404);
     } catch {
       setError("You're offline or the Portal didn't answer. Try again.");
     } finally {
       setSending(false);
     }
+    return false;
   }
 
-  if (stale) {
-    return <div className={styles.action}>
-      <p className={styles.actionError} role="alert">{error}</p>
-      <button type="button" className="buttonSecondary" onClick={reload} disabled={refreshing}>{refreshing ? "Reloading…" : "Reload this request"}</button>
-    </div>;
-  }
+  return { post, error, setError, stale, reload, refreshing, busy: sending || refreshing };
+}
+
+/** The message and Reload button shown in place of a control once the request changed under it. */
+export function StaleRequest({ error, reload, refreshing }: Pick<ReturnType<typeof useRequestPost>, "error" | "reload" | "refreshing">) {
   return <div className={styles.action}>
-    <button type="button" className={action === "claim" ? "button" : "buttonSecondary"} onClick={send} disabled={busy} aria-busy={busy || undefined}>
-      {busy ? (action === "claim" ? "Claiming…" : "Giving back…") : action === "claim" ? "Claim this request" : "Give this request back"}
-    </button>
     <p className={styles.actionError} role="alert">{error}</p>
+    <button type="button" className="buttonSecondary" onClick={reload} disabled={refreshing}>{refreshing ? "Reloading…" : "Reload this request"}</button>
+  </div>;
+}
+
+/** Claims or gives back one Advising Request through its Portal endpoint, then reloads the page's data. */
+export function SchedulerAction({ action, requestId }: { action: "claim" | "give-back"; requestId: string }) {
+  const request = useRequestPost(action);
+  if (request.stale) return <StaleRequest {...request} />;
+  return <div className={styles.action}>
+    <button type="button" className={action === "claim" ? "button" : "buttonSecondary"} onClick={() => request.post({ requestId })} disabled={request.busy} aria-busy={request.busy || undefined}>
+      {request.busy ? (action === "claim" ? "Claiming…" : "Giving back…") : action === "claim" ? "Claim this request" : "Give this request back"}
+    </button>
+    <p className={styles.actionError} role="alert">{request.error}</p>
   </div>;
 }
 
