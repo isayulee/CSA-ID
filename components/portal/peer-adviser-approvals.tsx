@@ -108,8 +108,11 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
 
   return <>
     <header className={styles.pageHeading}><div><h1>Peer Adviser approvals</h1><p>Approve Peer Advisers and manage Campus and Officer positions. Every change is recorded in the audit log.</p></div></header>
-    <p role="status">{pending ? "Saving changes…" : notice}</p>
-    <p role="alert" className={styles.error}>{error}</p>
+    {/* Sticky, so the result stays in view after acting on a form further down the list. */}
+    <div className={styles.actionResult}>
+      <p role="status">{pending ? "Saving changes…" : notice}</p>
+      <p role="alert" className={styles.error}>{error}</p>
+    </div>
     {campuses.length === 0 && <p className={styles.panel}>Add a Campus before approving Peer Advisers.</p>}
     <div className={styles.stack}>
       <h2>Awaiting approval</h2>
