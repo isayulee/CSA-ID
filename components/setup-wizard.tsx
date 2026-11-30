@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { profileMutation, type DashboardData } from "./dashboard-editor";
 import { ProfileCard } from "./profile-card";
 import styles from "./portal/portal.module.css";
+import wizard from "./setup-wizard.module.css";
 import { isCsaEvaluationForm } from "@/lib/evaluation-form";
 
 const steps = ["Name and role", "Student number", "Photo", "Permanent Slug", "Preview and publish"] as const;
@@ -23,6 +24,14 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
   const [published, setPublished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousScreen = useRef({ step, published });
+  useEffect(() => {
+    if (previousScreen.current.step !== step || previousScreen.current.published !== published) {
+      heading.current?.focus();
+      previousScreen.current = { step, published };
+    }
+  }, [step, published]);
   const avatarInput = useRef<HTMLInputElement>(null);
   const usesCsaForm = !profile.evaluationUrl || isCsaEvaluationForm(profile.evaluationUrl);
 
@@ -83,14 +92,22 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
       <header className={styles.pageHeading}>
         <div>
           <h1>Set up your Profile</h1>
-          <p>Step {step + 1} of {steps.length}: {steps[step]}</p>
+          <p>{published ? "Setup complete" : `Step ${step + 1} of ${steps.length}`}</p>
         </div>
         {!published && <Link className={styles.secondary} href="/dashboard">Skip for now</Link>}
       </header>
+      <ol className={wizard.steps} aria-label="Setup progress">
+        {steps.map((label, index) => (
+          <li key={label} aria-current={!published && step === index ? "step" : undefined} data-complete={published || index < step || undefined}>
+            <span aria-hidden="true">{published || index < step ? "✓" : index + 1}</span>
+            <span>{label}{(published || index < step) && <span className={wizard.srOnly}> (complete)</span>}</span>
+          </li>
+        ))}
+      </ol>
       <div className={styles.profilePanels}>
-        <section className={styles.profileFields} aria-label={steps[step]}>
+        <section className={`${styles.profileFields} ${wizard.panel}`} aria-labelledby="setup-heading">
+          <h2 id="setup-heading" tabIndex={-1} ref={heading}>{published ? "Your Profile is published" : steps[step]}</h2>
           {published ? <div className="formStack">
-            <h2>Your Profile is published</h2>
             <p>Program this URL into your NFC Card: <strong>{permanentUrl}</strong></p>
             <div className={styles.flex}>
               <Link className={styles.button} href={`/id/${claimedSlug}`}>Open Published Profile</Link>
@@ -134,7 +151,7 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
               {usesCsaForm && <p>Your Profile links to the CSA evaluation form, filled in with your name and student number. You can set a different form on the dashboard.</p>}
             </>}
           </div>}
-          <p role="status">{message}</p>
+          <p className={wizard.status} role="status">{message}</p>
           {!published && <div className={styles.flex}>
             {step > 0 && <button className={styles.secondary} disabled={busy} type="button" onClick={() => go(step === 4 ? 2 : step - 1)}>Back</button>}
             {step < 2 && <button className={styles.button} disabled={busy} type="button" onClick={saveAndContinue}>Save and continue</button>}
