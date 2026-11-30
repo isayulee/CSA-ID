@@ -135,7 +135,7 @@ describe("an open Advising Request", () => {
     expect(selected).toMatchObject({ access: "full", contact: { fullName: `Advisee of ${bens}` } });
   });
 
-  it("offers an Administrator every Peer Adviser to assign, the request's Campus first, without the current claimant (#193)", async () => {
+  it("offers an Administrator every Peer Adviser to assign, marking the request's Campus, without the current claimant (#193)", async () => {
     await seedUser("cara", false);
     await t.db.insert(peerAdvisers).values({ userId: "cara", campusId: "makati" });
     const makati = await seedRequest({ campusId: "makati", campusText: "Makati", claimedByUserId: "ben", claimedAt: 1 });
@@ -143,8 +143,8 @@ describe("an open Advising Request", () => {
 
     await signIn("admin");
     expect((await loadScheduler({ request: makati })).assignees).toEqual([
-      { userId: "cara", name: "cara name", sameCampus: true },
       { userId: "amy", name: "amy name", sameCampus: false },
+      { userId: "cara", name: "cara name", sameCampus: true },
     ]);
     expect((await loadScheduler({ request: noCampus })).assignees.map((a) => [a.userId, a.sameCampus])).toEqual([
       ["amy", false], ["ben", false], ["cara", false],

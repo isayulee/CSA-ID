@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import styles from "./scheduler.module.css";
 
 /**
  * Posts to one Scheduler endpoint, then reloads the page's data, and answers whether it worked. A refusal
- * because someone else changed the request (403, 404, 409) turns `stale` on: for a claim, reloading at once
- * would remove the message with the button, so the person reloads when they've read it.
+ * because someone else changed the request (403, 404, 409) turns `stale` on: reloading at once could remove
+ * the message with the control, so the person reloads when they've read it. The reload turns `stale` off in
+ * the same transition, so the control comes back with the fresh data if the request still offers it.
  */
 function useSchedulerPost(path: string) {
   const router = useRouter();
@@ -15,7 +16,10 @@ function useSchedulerPost(path: string) {
   const [stale, setStale] = useState(false);
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
-  const reload = () => startRefresh(() => router.refresh());
+  const reload = () => startRefresh(() => {
+    setStale(false);
+    router.refresh();
+  });
 
   async function send(body: unknown) {
     setError(null);
@@ -66,37 +70,36 @@ type Assignee = { userId: string; name: string | null; sameCampus: boolean };
  * from its current claimant. Peer Advisers on the request's Campus come first.
  */
 export function AssignAction({ requestId, assignees, claimantName }: { requestId: string; assignees: Assignee[]; claimantName: string | null }) {
-  const { send, reload, error, stale, busy } = useSchedulerPost("/api/admin/advising-requests/assign");
-  // The picker stays on the page whoever holds the request, so a refusal reloads the data at once and keeps
-  // its message beside the refreshed list instead of waiting behind a Reload button.
-  useEffect(() => {
-    if (stale) reload();
-  }, [stale]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!assignees.length) return <p className={styles.note}>There&apos;s no other Peer Adviser to assign this request to.</p>;
-
+  const { send, reload, error, stale, refreshing, busy } = useSchedulerPost("/api/admin/advising-requests/assign");
+  const hintId = useId();
   const verb = claimantName ? "Reassign" : "Assign";
   const option = ({ userId, name }: Assignee) => <option key={userId} value={userId}>{name ?? "Peer Adviser without a name"}</option>;
   const near = assignees.filter((a) => a.sameCampus);
   const others = assignees.filter((a) => !a.sameCampus);
-  return <form className={styles.action} onSubmit={async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (await send({ requestId, userId: new FormData(form).get("userId") })) form.reset();
-  }}>
-    <label className={styles.assign}>
-      {verb} to
-      <select name="userId" required defaultValue="" disabled={busy} aria-describedby={claimantName ? "assign-hint" : undefined}>
-        <option value="" disabled>Choose a Peer Adviser</option>
-        {near.length ? <>
-          <optgroup label="On this request's campus">{near.map(option)}</optgroup>
-          {others.length > 0 && <optgroup label="Other campuses">{others.map(option)}</optgroup>}
-        </> : others.map(option)}
-      </select>
-    </label>
-    {claimantName && <p id="assign-hint" className={styles.note}>{claimantName} will no longer have this request.</p>}
-    <button type="submit" className="buttonSecondary" disabled={busy} aria-busy={busy || undefined}>{busy ? `${verb}ing…` : verb}</button>
-    <p className={styles.actionError} role="alert">{error}</p>
-  </form>;
+  return <div>
+    <h3>{verb}</h3>
+    {stale ? <StaleNotice error={error} reload={reload} refreshing={refreshing} />
+      : !assignees.length ? <p className={styles.note}>There&apos;s no other Peer Adviser to assign this request to.</p>
+      : <form className={styles.action} onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (await send({ requestId, userId: new FormData(form).get("userId") })) form.reset();
+      }}>
+        <label className={styles.assign}>
+          {verb} to
+          <select name="userId" required defaultValue="" disabled={busy} aria-describedby={claimantName ? hintId : undefined}>
+            <option value="" disabled>Choose a Peer Adviser</option>
+            {near.length ? <>
+              <optgroup label="On this request's campus">{near.map(option)}</optgroup>
+              {others.length > 0 && <optgroup label="Other campuses">{others.map(option)}</optgroup>}
+            </> : others.map(option)}
+          </select>
+        </label>
+        {claimantName && <p id={hintId} className={styles.note}>{claimantName} will no longer have this request.</p>}
+        <button type="submit" className="buttonSecondary" disabled={busy} aria-busy={busy || undefined}>{busy ? `${verb}ing…` : verb}</button>
+        <p className={styles.actionError} role="alert">{error}</p>
+      </form>}
+  </div>;
 }
 
 /**

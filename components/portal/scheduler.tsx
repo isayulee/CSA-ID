@@ -168,10 +168,8 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
       </div>
     </>}
     {request.access === "open" && viewer.isPeerAdviser && <SchedulerAction action="claim" requestId={request.id} />}
-    {viewer.isAdministrator && (request.status === "pending" || request.status === "rescheduled") && <div>
-      <h3>{request.claimant ? "Reassign" : "Assign"}</h3>
-      <AssignAction requestId={request.id} assignees={data.assignees} claimantName={request.claimant ? claimantLabel(request, viewer.userId) : null} />
-    </div>}
+    {viewer.isAdministrator && (request.status === "pending" || request.status === "rescheduled") &&
+      <AssignAction requestId={request.id} assignees={data.assignees} claimantName={request.claimant ? claimantLabel(request, viewer.userId) : null} />}
     {mine && <SchedulerAction action="give-back" requestId={request.id} />}
   </section>;
 }
