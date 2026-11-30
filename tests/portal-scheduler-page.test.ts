@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { adviseeContacts, advisingNotes, advisingRequests, courses, peerAdvisers, users } from "@/lib/db/schema";
+import {
+  adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, campuses, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, users,
+} from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 // The live Scheduler page (#190): who may open it, and what each viewer sees on it.
@@ -136,5 +138,82 @@ describe("an open Advising Request", () => {
   it("opens nothing for a request that doesn't exist", async () => {
     await signIn("amy");
     expect((await loadScheduler({ request: "req-missing" })).selected).toBeNull();
+  });
+});
+
+describe("Matching on an open Advising Request (§14.6)", () => {
+  beforeAll(async () => {
+    await t.db.insert(campuses).values([{ id: "intramuros", name: "Intramuros" }, { id: "makati", name: "Makati" }]).onConflictDoNothing();
+    await seedUser("cal", true);
+    await t.db.update(peerAdvisers).set({ campusId: "makati" }).where(eq(peerAdvisers.userId, "cal"));
+    await t.db.insert(peerAdviserCourses).values([
+      { userId: "amy", courseCode: "MATH146" }, { userId: "ben", courseCode: "MATH146" }, { userId: "cal", courseCode: "MATH146" },
+    ]);
+    await t.db.insert(peerAdviserAvailability).values([
+      { userId: "amy", weekday: 1, hour: 9 },
+      { userId: "ben", weekday: 1, hour: 9 }, { userId: "ben", weekday: 1, hour: 10 },
+      { userId: "cal", weekday: 1, hour: 9 }, { userId: "cal", weekday: 1, hour: 10 },
+    ]);
+  });
+  const withSlots = async (overrides: Partial<typeof advisingRequests.$inferInsert> = {}) => {
+    const id = await seedRequest(overrides);
+    await t.db.insert(advisingRequestSlots).values([{ requestId: id, weekday: 1, hour: 9 }, { requestId: id, weekday: 1, hour: 10 }]);
+    return id;
+  };
+
+  it("ranks the Peer Advisers who tutor the Course on the request's Campus by the hours they are free", async () => {
+    const open = await withSlots();
+    for (const viewer of ["amy", "admin"]) {
+      await signIn(viewer);
+      const { matching } = await loadScheduler({ request: open });
+      expect(matching).toMatchObject({
+        ok: true,
+        slotCount: 2,
+        suggestions: [{ userId: "ben", name: "ben name", matchingSlots: 2 }, { userId: "amy", name: "amy name", matchingSlots: 1 }],
+      });
+    }
+  });
+
+  it("breaks a tie by the fewest pending or rescheduled requests claimed, ignoring finished ones", async () => {
+    await signIn("amy");
+    const before = (await loadScheduler({ request: await withSlots() })).matching;
+    if (!before?.ok) throw new Error("expected suggestions");
+    const counts = new Map(before.suggestions.map(({ userId, claimedPendingOrRescheduledCount }) => [userId, claimedPendingOrRescheduledCount]));
+    await seedRequest({ claimedByUserId: "amy", claimedAt: 1, status: "done" });
+    for (let i = 0; i <= (counts.get("amy") ?? 0); i++) await seedRequest({ claimedByUserId: "ben", claimedAt: 1, status: "rescheduled" });
+
+    // One slot both are free for: a tie on hours, so open requests decide.
+    const open = await seedRequest();
+    await t.db.insert(advisingRequestSlots).values({ requestId: open, weekday: 1, hour: 9 });
+    const { matching } = await loadScheduler({ request: open });
+    expect(matching).toMatchObject({ ok: true, slotCount: 1, suggestions: [
+      { userId: "amy", matchingSlots: 1, claimedPendingOrRescheduledCount: counts.get("amy") },
+      { userId: "ben", matchingSlots: 1, claimedPendingOrRescheduledCount: (counts.get("ben") ?? 0) + (counts.get("amy") ?? 0) + 1 },
+    ] });
+  });
+
+  it("says why there are no suggestions when the request has no Course, no Campus or unclear times", async () => {
+    await signIn("amy");
+    const reasonsFor = async (overrides: Partial<typeof advisingRequests.$inferInsert>) =>
+      (await loadScheduler({ request: await withSlots(overrides) })).matching;
+    expect(await reasonsFor({ courseCode: null })).toEqual({ ok: false, reasons: ["course_missing"] });
+    expect(await reasonsFor({ campusId: null })).toEqual({ ok: false, reasons: ["campus_missing"] });
+    expect(await reasonsFor({ timesUnclear: true })).toEqual({ ok: false, reasons: ["times_unclear"] });
+    expect(await reasonsFor({ courseCode: null, campusId: null, timesUnclear: true }))
+      .toEqual({ ok: false, reasons: ["course_missing", "campus_missing", "times_unclear"] });
+  });
+
+  it("shows an empty list when no Peer Adviser on the Campus tutors the Course", async () => {
+    const open = await withSlots({ courseCode: "CS101" });
+    await signIn("amy");
+    expect((await loadScheduler({ request: open })).matching).toEqual({ ok: true, slotCount: 2, suggestions: [] });
+  });
+
+  it("suggests no one for a claimed request", async () => {
+    const claimed = await withSlots({ claimedByUserId: "ben", claimedAt: 1 });
+    for (const viewer of ["ben", "amy", "admin"]) {
+      await signIn(viewer);
+      expect((await loadScheduler({ request: claimed })).matching).toBeNull();
+    }
   });
 });

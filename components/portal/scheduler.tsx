@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ListedAdvisingRequest, OpenedAdvisingRequest } from "@/lib/portal/advising-requests";
 import type { advisingRequests } from "@/lib/db/schema";
-import type { SchedulerData, SchedulerFilters } from "@/lib/portal/scheduler";
+import type { MatchingSuggestions, SchedulerData, SchedulerFilters } from "@/lib/portal/scheduler";
 import { statuses, weekdays } from "./model";
 import { OpenedRequestHeading, SchedulerAction } from "./scheduler-action";
 import styles from "./scheduler.module.css";
@@ -98,6 +98,31 @@ function slotLabel(slot: { weekday: number; onDate: string; hour: number }) {
   return slot.onDate ? `${slot.onDate} · ${time}` : `${weekdays[slot.weekday - 1]} · ${time}`;
 }
 
+const noSuggestionReasons = {
+  course_missing: "The Course on the form doesn't match a Course in the Portal.",
+  campus_missing: "The Campus on the form doesn't match a Campus in the Portal.",
+  times_unclear: "The Advisee's times are unclear, so there are no hours to compare.",
+} as const;
+
+/** Matching's ranked Peer Advisers for an unclaimed request, or why there are none (§14.6). */
+function Suggestions({ matching }: { matching: MatchingSuggestions }) {
+  return <div>
+    <h3>Suggested Peer Advisers</h3>
+    {!matching.ok ? <>
+      <p className={styles.note}>No suggestions for this request:</p>
+      <ul className={styles.reasons}>{matching.reasons.map((reason) => <li key={reason}>{noSuggestionReasons[reason]}</li>)}</ul>
+    </> : matching.suggestions.length === 0
+      ? <p className={styles.note}>No Peer Adviser on this Campus tutors this Course.</p>
+      : <ol className={styles.suggestions}>{matching.suggestions.map((suggestion) => <li key={suggestion.userId}>
+        <strong>{suggestion.name}</strong>
+        <small>
+          Free for {suggestion.matchingSlots} of {matching.slotCount} {matching.slotCount === 1 ? "hour" : "hours"}
+          {" · "}{suggestion.claimedPendingOrRescheduledCount === 0 ? "no open requests" : suggestion.claimedPendingOrRescheduledCount === 1 ? "1 open request" : `${suggestion.claimedPendingOrRescheduledCount} open requests`}
+        </small>
+      </li>)}</ol>}
+  </div>;
+}
+
 function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRequest; data: SchedulerData; campusNames: Map<string, string> }) {
   const { viewer, filters } = data;
   const mine = request.claimant?.userId === viewer.userId;
@@ -123,6 +148,7 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
       <h3>Hours the Advisee can meet</h3>
       <ul className={styles.slots}>{request.slots.map((slot) => <li key={`${slot.weekday}-${slot.onDate}-${slot.hour}`}>{slotLabel(slot)}</li>)}</ul>
     </div>}
+    {data.matching && <Suggestions matching={data.matching} />}
     {request.access === "full" && <>
       <div>
         <h3>Advisee</h3>
