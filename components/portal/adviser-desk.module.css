@@ -1,4 +1,5 @@
 .desk {
+  --control-hover-brightness: .96;
   --paper: #fbf7f2;
   --surface: #fffcf8;
   --soft: #f5ebe3;
@@ -30,6 +31,7 @@
 }
 
 .desk[data-theme="dark"] {
+  --control-hover-brightness: 1.07;
   --paper: #191516;
   --surface: #241d20;
   --soft: #30252a;
@@ -54,6 +56,26 @@
 .desk h3 { font-size: 18px; }
 .desk a { color: inherit; text-underline-offset: .22em; }
 .desk button { color: inherit; }
+.desk :where(button, a[href], [role="button"], input[type="button"], input[type="submit"], summary) {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out,
+    filter 150ms ease-out;
+
+  @media (hover: hover) {
+    &:where(:hover):where(:not(:disabled, [aria-disabled="true"])) {
+      filter: brightness(var(--control-hover-brightness));
+    }
+  }
+  &:where(:active):where(:not(:disabled, [aria-disabled="true"])) {
+    filter: brightness(.91);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition-property: background-color, border-color, color, filter, scale;
+
+    &:where(:active):where(:not(:disabled, [aria-disabled="true"])) {
+      scale: .985;
+    }
+  }
+}
 .desk :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;

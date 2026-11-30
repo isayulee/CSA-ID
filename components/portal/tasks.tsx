@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { portalRequest } from "./portal-data";
 import Link from "next/link";
@@ -10,13 +10,17 @@ import styles from "./tasks.module.css";
 function useTaskChanges() {
   const router = useRouter();
   const active = useRef(false);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startTransition] = useTransition();
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  async function change(endpoint: string, payload: object, nextPage?: string) {
-    if (active.current) return false;
+  async function change(endpoint: string, payload: object, { nextPage, onSaved }: {
+    nextPage?: string;
+    onSaved?: () => void;
+  } = {}) {
+    if (active.current || refreshing) return false;
     active.current = true;
-    setBusy(true);
+    setSaving(true);
     setMessage("");
     try {
       await portalRequest(`/api/portal/tasks/${endpoint}`, {
@@ -24,8 +28,11 @@ function useTaskChanges() {
       });
       setFailed(false);
       setMessage("Saved.");
-      if (nextPage) router.push(nextPage);
-      router.refresh();
+      onSaved?.();
+      startTransition(() => {
+        if (nextPage) router.push(nextPage);
+        router.refresh();
+      });
       return true;
     } catch (error) {
       setFailed(true);
@@ -33,10 +40,10 @@ function useTaskChanges() {
       return false;
     } finally {
       active.current = false;
-      setBusy(false);
+      setSaving(false);
     }
   }
-  return { change, busy, status: message && <p role={failed ? "alert" : "status"}>{message}</p> };
+  return { change, busy: saving || refreshing, status: message && <p role={failed ? "alert" : "status"}>{message}</p> };
 }
 
 function NameForm({ label, button, initial, maxLength, disabled, primary, submit }: {
@@ -84,6 +91,85 @@ type BoardData = NonNullable<Awaited<ReturnType<typeof loadBoard>>>;
 
 type Assignee = { userId: string; name: string };
 type BoardTask = BoardData["columns"][number]["tasks"][number];
+type Point = { x: number; y: number };
+
+const cardSelector = "[data-task-id]";
+const moveAnimation = "task-card-move";
+
+function taskPositions(board: HTMLElement) {
+  return new Map(Array.from(board.querySelectorAll<HTMLElement>(cardSelector), (card) => {
+    const { left, top, bottom } = card.getBoundingClientRect();
+    return [card.dataset.taskId, { x: left + window.scrollX, y: top + window.scrollY, top, bottom }];
+  }));
+}
+
+function useTaskMotion(columns: BoardData["columns"]) {
+  const boardElement = useRef<HTMLDivElement>(null);
+  const pending = useRef<{
+    id: string;
+    version: number;
+    restoreFocus: boolean;
+    positions: ReturnType<typeof taskPositions>;
+    dropPosition?: Point;
+  } | null>(null);
+
+  function capture(task: BoardTask, restoreFocus: boolean, dropPosition?: Point) {
+    const board = boardElement.current;
+    if (!board) return;
+    pending.current = {
+      id: task.id,
+      version: task.version,
+      restoreFocus,
+      positions: taskPositions(board),
+      dropPosition,
+    };
+  }
+
+  useLayoutEffect(() => {
+    const board = boardElement.current;
+    const move = pending.current;
+    if (!board || !move) return;
+    const task = columns.flatMap((column) => column.tasks).find(({ id }) => id === move.id);
+    if (task && task.version <= move.version) return;
+    pending.current = null;
+
+    const cards = Array.from(board.querySelectorAll<HTMLElement>(cardSelector));
+    const moved = cards.find((card) => card.dataset.taskId === move.id);
+    if (move.restoreFocus && document.activeElement === document.body) {
+      moved?.querySelector<HTMLElement>("[data-task-move] > summary")?.focus();
+    }
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const card of cards) {
+      card.getAnimations().find(({ id }) => id === moveAnimation)?.cancel();
+    }
+    const positions = taskPositions(board);
+    for (const card of cards) {
+      const before = (card === moved && move.dropPosition) || move.positions.get(card.dataset.taskId);
+      const after = positions.get(card.dataset.taskId);
+      if (!before || !after) continue;
+      const x = before.x - after.x;
+      const y = before.y - after.y;
+      const visible = after.bottom > 0 && after.top < window.innerHeight;
+      if (!visible) continue;
+      if (reduceMotion || Math.abs(y) > window.innerHeight) {
+        if (card === moved) {
+          card.animate([
+            { boxShadow: "inset 0 0 0 2px var(--crimson)" },
+            { boxShadow: "inset 0 0 0 2px transparent" },
+          ], { id: moveAnimation, duration: 220, easing: "ease-out" });
+        }
+      } else if (Math.abs(x) > 1 || Math.abs(y) > 1) {
+        const zIndex = card === moved ? 1 : 0;
+        card.animate([
+          { transform: `translate(${x}px, ${y}px)`, zIndex },
+          { transform: "translate(0, 0)", zIndex },
+        ], { id: moveAnimation, duration: 280, easing: "cubic-bezier(.2,.75,.25,1)" });
+      }
+    }
+  }, [columns]);
+
+  return { boardElement, capture };
+}
 
 function TaskForm({ task, assignees, busy, submit }: {
   task?: BoardTask; assignees: Assignee[]; busy: boolean; submit: (payload: object) => Promise<boolean>;
@@ -129,19 +215,45 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
   const open = !board.archived && !project.archived;
   const manage = open && project.manage;
   const { change, busy, status } = useTaskChanges();
-  const dragTask = useRef<BoardTask | null>(null);
-  function structure(action: string, fields: object = {}, nextPage?: string) {
-    return change("structure", { action, boardId: board.id, ...fields }, nextPage);
+  const dragTask = useRef<{ task: BoardTask; offset: Point } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropColumn, setDropColumn] = useState<string | null>(null);
+  const { boardElement, capture } = useTaskMotion(columns);
+  function endDrag() {
+    dragTask.current = null;
+    setDragging(null);
+    setDropColumn(null);
   }
-  function move(task: BoardTask, columnId: string, afterTaskId: string | null) {
-    return change("move", { taskId: task.id, version: task.version, columnId, afterTaskId });
+  function structure(action: string, fields: object = {}, nextPage?: string) {
+    return change("structure", { action, boardId: board.id, ...fields }, { nextPage });
+  }
+  function move(task: BoardTask, columnId: string, afterTaskId: string | null, dropPosition?: Point) {
+    const focusedCard = document.activeElement?.closest("[data-task-move]")?.closest(cardSelector);
+    return change("move", { taskId: task.id, version: task.version, columnId, afterTaskId }, {
+      onSaved: () => capture(task, focusedCard?.getAttribute("data-task-id") === task.id, dropPosition),
+    });
+  }
+  function drop(event: React.DragEvent, columnId: string, afterTaskId: string | null) {
+    const dragged = dragTask.current;
+    if (!dragged || busy) return;
+    event.preventDefault();
+    event.stopPropagation();
+    endDrag();
+    if (dragged.task.id !== afterTaskId) {
+      void move(dragged.task, columnId, afterTaskId, {
+        x: event.clientX + window.scrollX - dragged.offset.x,
+        y: event.clientY + window.scrollY - dragged.offset.y,
+      });
+    }
   }
   return <div className={styles.tasks}>
     <header className={styles.heading}>
-      <Link href="/portal/tasks">All Projects</Link>
+      <div className={styles.headingMeta}>
+        <Link href="/portal/tasks">All Projects</Link>
+        {status}
+      </div>
       <h1>{board.name}</h1>
       <p>{project.name}</p>
-      {status}
       {manage && <div className={styles.boardControls}>
         <NameForm label="Board name" button="Rename Board" initial={board.name} maxLength={64} disabled={busy}
           submit={(name) => structure("rename-board", { name })} />
@@ -153,15 +265,18 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
       </div>}
       {(board.archived || project.archived) && <p>{project.archived ? "Archived Project" : "Archived Board"}</p>}
     </header>
-    {columns.length ? <div className={styles.board}>
+    {columns.length ? <div className={styles.board} ref={boardElement} onDragLeave={(event) => {
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropColumn(null);
+    }}>
       {columns.map((column, index) => <section className={styles.column} key={column.id} aria-labelledby={`column-${column.id}`}
-        onDragOver={(event) => { if (dragTask.current && !busy) event.preventDefault(); }}
-        onDrop={(event) => {
+        data-drop-target={dropColumn === column.id || undefined}
+        onDragOver={(event) => {
+          if (!dragTask.current || busy) return;
           event.preventDefault();
-          const task = dragTask.current;
-          dragTask.current = null;
-          if (task && !busy) void move(task, column.id, column.tasks.filter(({ id }) => id !== task.id).at(-1)?.id ?? null);
-        }}>
+          event.dataTransfer.dropEffect = "move";
+          setDropColumn(column.id);
+        }}
+        onDrop={(event) => drop(event, column.id, column.tasks.filter(({ id }) => id !== dragTask.current?.task.id).at(-1)?.id ?? null)}>
         <h2 id={`column-${column.id}`}>{column.name}</h2>
         {column.isDone && <small>Done Column</small>}
         {manage && <details className={styles.taskForm}>
@@ -185,27 +300,23 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
           {column.tasks.map((task, taskIndex) => {
             const mine = task.assignees.some((assignee) => assignee.userId === viewerId);
             const canMove = open && (manage || mine);
-            return <li className={styles.task} key={task.id} data-mine={mine || undefined}
+            return <li className={styles.task} key={task.id} data-task-id={task.id} data-mine={mine || undefined}
+              data-dragging={dragging === task.id || undefined}
               draggable={canMove && !busy} onDragStart={(event) => {
                 if (!canMove || busy) { event.preventDefault(); return; }
-                dragTask.current = task;
+                const { left, top } = event.currentTarget.getBoundingClientRect();
+                dragTask.current = { task, offset: { x: event.clientX - left, y: event.clientY - top } };
+                setDragging(task.id);
                 event.dataTransfer.setData("text/plain", task.id);
                 event.dataTransfer.effectAllowed = "move";
-              }} onDragEnd={() => { dragTask.current = null; }}
-              onDrop={(event) => {
-                const dragged = dragTask.current;
-                if (!dragged || busy) return;
-                event.preventDefault();
-                event.stopPropagation();
-                dragTask.current = null;
-                if (dragged.id !== task.id) void move(dragged, column.id, task.id);
-              }}>
+              }} onDragEnd={endDrag}
+              onDrop={(event) => drop(event, column.id, task.id)}>
               <h3>{task.title}</h3>
               {mine && <strong className={styles.assignment}>Assigned to you</strong>}
               {task.description && <p className={styles.description}>{task.description}</p>}
               {task.dueOn && <small>Due <time dateTime={task.dueOn}>{task.dueOn}</time></small>}
               {task.assignees.length > 0 && <small>{task.assignees.map(({ name }) => name).join(", ")}</small>}
-              {canMove && <details className={styles.taskForm}>
+              {canMove && <details className={styles.taskForm} data-task-move>
                 <summary>Move to…</summary>
                 <div className={styles.controls}>
                   <button disabled={busy || taskIndex === 0}

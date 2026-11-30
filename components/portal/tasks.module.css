@@ -7,6 +7,13 @@
   display: grid;
   gap: 12px;
 }
+.headingMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+.headingMeta p { color: var(--secondary); }
 .heading p, .tasks ul {
   margin: 0;
 }
@@ -70,6 +77,11 @@
   display: grid;
   gap: 8px;
   background: var(--tint);
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+.column[data-drop-target] {
+  background: color-mix(in srgb, var(--tint) 91%, var(--crimson));
+  border-color: var(--crimson);
 }
 .column ul {
   display: grid;
@@ -81,13 +93,16 @@
   color: var(--secondary);
 }
 .task {
+  position: relative;
   display: grid;
   gap: 5px;
   padding: 12px;
   border: 1px solid var(--rule);
   border-radius: 8px;
   background: var(--panel);
+  transition: opacity 140ms ease-out;
 }
+.task[data-dragging] { opacity: .58; }
 .task[data-mine] {
   border-color: var(--crimson);
 }
