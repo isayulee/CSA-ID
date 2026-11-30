@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Scheduler, SchedulerLoading } from "@/components/portal/scheduler";
 import { SchedulerErrorBoundary } from "@/components/portal/scheduler-error";
-import { loadScheduler } from "@/lib/portal/scheduler";
+import { loadScheduler, type SchedulerQuery } from "@/lib/portal/scheduler";
 import { AdviserDesk } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
 
@@ -15,17 +15,15 @@ const robots = { index: false, follow: false };
 
 export async function generateMetadata({ params }: Pick<PortalPageProps, "params">) {
   const { screen = [] } = await params;
-  return { title: screen[0] === "scheduler" ? "Scheduler" : "Adviser Desk", robots };
+  return { title: screen[0] === "scheduler" ? "Peer Advising Scheduler" : "Adviser Desk", robots };
 }
 
 type PortalPageProps = {
   params: Promise<{ screen?: string[] }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SchedulerQuery>;
 };
 
-type Query = Awaited<PortalPageProps["searchParams"]>;
-
-async function LiveScheduler({ query }: { query: Query }) {
+async function LiveScheduler({ query }: { query: SchedulerQuery }) {
   return <Scheduler data={await loadScheduler(query)} />;
 }
 

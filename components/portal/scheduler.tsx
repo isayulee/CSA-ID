@@ -1,14 +1,21 @@
 import Link from "next/link";
 import type { ListedAdvisingRequest, OpenedAdvisingRequest } from "@/lib/portal/advising-requests";
+import type { advisingRequests } from "@/lib/db/schema";
 import type { SchedulerData, SchedulerFilters } from "@/lib/portal/scheduler";
 import { statuses, weekdays } from "./model";
 import { OpenedRequestHeading, SchedulerAction } from "./scheduler-action";
 import styles from "./scheduler.module.css";
 
-const submitted = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" });
-const statusLabel = (status: string) => statuses[status as keyof typeof statuses] ?? status;
+const manilaDate = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" });
+const statusLabel = (status: typeof advisingRequests.$inferSelect.status) => statuses[status];
 const courseOf = (request: Pick<ListedAdvisingRequest, "courseCode" | "courseText">) => request.courseCode ?? request.courseText;
-const campusOf = (request: Pick<ListedAdvisingRequest, "campusText">, names: Map<string, string>, id: string | null) => (id && names.get(id)) ?? request.campusText;
+const campusOf = (request: Pick<ListedAdvisingRequest, "campusId" | "campusText">, names: Map<string, string>) =>
+  (request.campusId && names.get(request.campusId)) || request.campusText;
+
+/** A Unix-seconds time as a Manila date. */
+function ManilaDate({ at }: { at: number }) {
+  return <time dateTime={new Date(at * 1000).toISOString()}>{manilaDate.format(at * 1000)}</time>;
+}
 
 /** The address of the Scheduler with these filters, and optionally one request open. */
 function schedulerHref(filters: SchedulerFilters, requestId?: string) {
@@ -18,7 +25,7 @@ function schedulerHref(filters: SchedulerFilters, requestId?: string) {
   return query ? `/portal/scheduler?${query}` : "/portal/scheduler";
 }
 
-function claimantLabel(request: ListedAdvisingRequest, viewerId: string) {
+function claimantLabel(request: Pick<ListedAdvisingRequest, "claimant">, viewerId: string) {
   if (!request.claimant) return "Unclaimed";
   return request.claimant.userId === viewerId ? "You" : request.claimant.name ?? "A Peer Adviser";
 }
@@ -62,7 +69,7 @@ function Filters({ data }: { data: SchedulerData }) {
 function RequestList({ data, campusNames }: { data: SchedulerData; campusNames: Map<string, string> }) {
   const { requests, filters, viewer, hasMore, requestId } = data;
   if (!requests.length) {
-    return <p className={styles.empty}>{Object.keys(filters).length ? "No Advising Requests match these filters." : "No Advising Requests yet. New ones appear here when the intake Sheet sends them."}</p>;
+    return <p className={styles.empty}>{Object.keys(filters).length ? "No Advising Requests match these filters." : "No Advising Requests yet. New ones appear here when Advisees fill in the intake Google Form."}</p>;
   }
   return <>
     <p className={styles.count}>{requests.length === 1 ? "1 Advising Request" : `${requests.length} Advising Requests`}{hasMore ? ", newest first. Narrow the filters to see older ones." : ""}</p>
@@ -76,10 +83,10 @@ function RequestList({ data, campusNames }: { data: SchedulerData; campusNames: 
               {"topic" in request && request.topic && <small>{request.topic}</small>}
             </Link>
           </th>
-          <td data-label="Campus">{campusOf(request, campusNames, request.campusId)}</td>
+          <td data-label="Campus">{campusOf(request, campusNames)}</td>
           <td data-label="Status">{statusLabel(request.status)}</td>
           <td data-label="Claimed by">{claimantLabel(request, viewer.userId)}</td>
-          <td data-label="Submitted">{"submittedAt" in request ? <time dateTime={new Date(request.submittedAt * 1000).toISOString()}>{submitted.format(request.submittedAt * 1000)}</time> : "—"}</td>
+          <td data-label="Submitted">{"submittedAt" in request ? <ManilaDate at={request.submittedAt} /> : "—"}</td>
         </tr>)}</tbody>
       </table>
     </div>
@@ -101,19 +108,19 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
     </header>
     <dl>
       <div><dt>Status</dt><dd>{statusLabel(request.status)}</dd></div>
-      <div><dt>Campus</dt><dd>{campusOf(request, campusNames, request.campusId)}</dd></div>
-      <div><dt>Claimed by</dt><dd>{request.claimant ? (mine ? "You" : request.claimant.name ?? "A Peer Adviser") : "Nobody yet"}</dd></div>
+      <div><dt>Campus</dt><dd>{campusOf(request, campusNames)}</dd></div>
+      <div><dt>Claimed by</dt><dd>{claimantLabel(request, viewer.userId)}</dd></div>
       {request.access !== "claimed" && <>
         {request.topic && <div><dt>Topic</dt><dd>{request.topic}</dd></div>}
         {request.attendeeCount !== null && <div><dt>Attendees</dt><dd>{request.attendeeCount}</dd></div>}
-        <div><dt>Free days</dt><dd>{request.availableDayText}</dd></div>
-        <div><dt>Free times</dt><dd>{request.availableTimeText}{request.timesUnclear && " (times unclear)"}</dd></div>
+        <div><dt>Days the Advisee can meet</dt><dd>{request.availableDayText}</dd></div>
+        <div><dt>Times the Advisee can meet</dt><dd>{request.availableTimeText}{request.timesUnclear && " (times unclear)"}</dd></div>
       </>}
       {request.access === "full" && request.scheduledOn && <div><dt>Scheduled</dt><dd>{request.scheduledOn}{request.scheduledStart && ` · ${request.scheduledStart}`}</dd></div>}
     </dl>
     {request.access === "claimed" && <p className={styles.note}>Only the Peer Adviser who claimed this request sees the Advisee&apos;s details.</p>}
     {request.access !== "claimed" && request.slots.length > 0 && <div>
-      <h3>Free-time slots</h3>
+      <h3>Hours the Advisee can meet</h3>
       <ul className={styles.slots}>{request.slots.map((slot) => <li key={`${slot.weekday}-${slot.onDate}-${slot.hour}`}>{slotLabel(slot)}</li>)}</ul>
     </div>}
     {request.access === "full" && <>
@@ -130,7 +137,7 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
         <h3>Notes</h3>
         {request.notes.length ? <ul className={styles.notes}>{request.notes.map((note) => <li key={note.id}>
           <p>{note.body}</p>
-          <small>{note.authorName ?? "A former Peer Adviser"} · <time dateTime={new Date(note.createdAt * 1000).toISOString()}>{submitted.format(note.createdAt * 1000)}</time></small>
+          <small>{note.authorName ?? "A former Peer Adviser"} · <ManilaDate at={note.createdAt} /></small>
         </li>)}</ul> : <p className={styles.note}>No notes yet.</p>}
       </div>
     </>}
@@ -144,8 +151,8 @@ export function Scheduler({ data }: { data: SchedulerData }) {
   const campusNames = new Map(data.options.campuses.map(({ id, name }) => [id, name]));
   return <div className={styles.scheduler}>
     <header className={styles.heading}>
-      <h1>Scheduler</h1>
-      <p>Advising Requests from the intake Sheet. Claim one to see the Advisee&apos;s details and plan the session.</p>
+      <h1>Peer Advising Scheduler</h1>
+      <p>Advising Requests from the intake Google Form. Claim one to see the Advisee&apos;s details and plan the session.</p>
     </header>
     <Filters data={data} />
     {data.filterError && <p className={styles.error} role="alert">{data.filterError}. Pick from the lists above.</p>}
@@ -160,7 +167,7 @@ export function Scheduler({ data }: { data: SchedulerData }) {
 /** Shown inside the Portal frame while the Scheduler's data loads. */
 export function SchedulerLoading() {
   return <div className={styles.scheduler} role="status" aria-live="polite">
-    <header className={styles.heading}><h1>Scheduler</h1><p>Loading Advising Requests…</p></header>
+    <header className={styles.heading}><h1>Peer Advising Scheduler</h1><p>Loading Advising Requests…</p></header>
     <div className={styles.loading} aria-hidden="true"><span /><span /><span /><span /></div>
   </div>;
 }

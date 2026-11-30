@@ -5,9 +5,9 @@ import styles from "./scheduler.module.css";
 
 function SchedulerError(_props: object, { retry }: ErrorInfo) {
   return <div className={styles.scheduler}>
-    <header className={styles.heading}><h1>Scheduler</h1></header>
+    <header className={styles.heading}><h1>Peer Advising Scheduler</h1></header>
     <div className={styles.error} role="alert">
-      <p>The Scheduler couldn&apos;t load Advising Requests. Nothing was changed.</p>
+      <p>The Peer Advising Scheduler couldn&apos;t load Advising Requests. Nothing was changed.</p>
     </div>
     <div><button type="button" className="button" onClick={() => retry()}>Try again</button></div>
   </div>;

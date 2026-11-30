@@ -5,12 +5,13 @@ import { campuses, courses, peerAdvisers, users } from "@/lib/db/schema";
 import { requirePeerAdviserPage } from "./access";
 import { findAdvisingRequest, findAdvisingRequests, LIST_FILTER_ERROR } from "./advising-requests";
 
-type Query = Record<string, string | string[] | undefined>;
+/** The page's search params, as Next passes them. */
+export type SchedulerQuery = Record<string, string | string[] | undefined>;
 const FILTERS = ["status", "course", "campus", "claimant"] as const;
 export type SchedulerFilters = Partial<Record<(typeof FILTERS)[number], string>>;
 
 /** The filters from the page's address, without empty or repeated ones. */
-function filtersFrom(query: Query) {
+function filtersFrom(query: SchedulerQuery) {
   const filters: SchedulerFilters = {};
   for (const key of FILTERS) {
     const value = query[key];
@@ -20,7 +21,7 @@ function filtersFrom(query: Query) {
 }
 
 /** Everything the live `/portal/scheduler` page shows (§14.10). Everyone but a Peer Adviser or Administrator gets the 404. */
-export async function loadScheduler(query: Query) {
+export async function loadScheduler(query: SchedulerQuery) {
   const actor = await requirePeerAdviserPage();
   const db = getDb();
   const filters = filtersFrom(query);
@@ -33,7 +34,7 @@ export async function loadScheduler(query: Query) {
     db.select({ userId: users.id, name: users.name }).from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name)),
   ]);
   return {
-    viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser, isAdministrator: actor.isAdministrator },
+    viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser },
     filters,
     options: { courses: courseOptions, campuses: campusOptions, claimants: claimantOptions },
     requests: found?.requests ?? [],

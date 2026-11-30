@@ -13,6 +13,9 @@ vi.mock("@/lib/cloudflare", () => ({ getBindings: () => state.bindings }));
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentAccount: async () => state.current }));
 
 const { loadScheduler } = await import("@/lib/portal/scheduler");
+const { default: PortalPage } = await import("@/app/portal/[[...screen]]/page");
+const openPage = (screen: string[], query: Record<string, string> = {}) =>
+  PortalPage({ params: Promise.resolve({ screen }), searchParams: Promise.resolve(query) });
 
 let t: TestDb;
 const NOT_FOUND = { digest: expect.stringContaining("404") };
@@ -45,6 +48,7 @@ beforeAll(async () => {
   await seedUser("amy", true);
   await seedUser("ben", true);
   await seedUser("una", false);
+  await seedUser("admin", false);
   await t.db.insert(courses).values([{ code: "MATH146", title: "Calculus 1" }, { code: "CS101", title: "Programming 1" }]);
 });
 afterAll(() => t.dispose());
@@ -53,6 +57,14 @@ beforeEach(() => {
 });
 
 describe("who opens the Scheduler", () => {
+  it("answers the /portal/scheduler page itself with the 404 before any of the Portal shows", async () => {
+    await expect(openPage(["scheduler"])).rejects.toMatchObject(NOT_FOUND);
+    await signIn("una");
+    await expect(openPage(["scheduler"])).rejects.toMatchObject(NOT_FOUND);
+    await signIn("amy");
+    await expect(openPage(["scheduler"])).resolves.toBeTruthy();
+  });
+
   it("shows a signed-out visitor and a User who isn't a Peer Adviser the 404 page", async () => {
     await expect(loadScheduler({})).rejects.toMatchObject(NOT_FOUND);
     await signIn("una");
@@ -111,6 +123,14 @@ describe("an open Advising Request", () => {
     const seen = (await loadScheduler({ request: open })).selected;
     expect(seen).toMatchObject({ access: "open", availableTimeText: "1-2pm" });
     expect(seen).not.toHaveProperty("contact");
+  });
+
+  it("shows an Administrator who isn't a Peer Adviser the full request, without a way to claim it (§14.2)", async () => {
+    const bens = await seedRequest({ claimedByUserId: "ben", claimedAt: 1 });
+    await signIn("admin");
+    const { viewer, selected } = await loadScheduler({ request: bens });
+    expect(viewer.isPeerAdviser).toBe(false);
+    expect(selected).toMatchObject({ access: "full", contact: { fullName: `Advisee of ${bens}` } });
   });
 
   it("opens nothing for a request that doesn't exist", async () => {
