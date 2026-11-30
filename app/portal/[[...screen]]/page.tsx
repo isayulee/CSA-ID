@@ -36,8 +36,8 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
 
   if (process.env.NODE_ENV !== "development") notFound();
   if (!area) return <AdviserDesk area="home" />;
-  if (area === "kits" && screen.length <= 3 && (!action || (action === "edit" && itemId !== "new"))) {
-    return <AdviserDesk area="kits" kitId={itemId} editKit={action === "edit" || itemId === "new"} />;
+  if (area === "kits" && screen.length === 3 && action === "edit" && itemId !== "new") {
+    return <AdviserDesk area="kits" kitId={itemId} editKit />;
   }
   if (area === "tasks-preview" && screen.length <= 2) {
     if (itemId && !["peer-advisers", "officers", "student-assistants"].includes(itemId)) notFound();

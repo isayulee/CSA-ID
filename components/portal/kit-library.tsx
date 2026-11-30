@@ -1,0 +1,85 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useState, type FormEvent } from "react";
+import { PortalData, portalRequest } from "./portal-data";
+import styles from "./portal.module.css";
+
+type Kit = { id: string; courseCode: string; academicYear: number; term: number };
+type Item = { kind: "pdf" | "drive" | "youtube"; label: string; fileId: string | null; url: string | null };
+type Version = { title: string; body: string; items: Item[] };
+type KitDetail = { kit: Kit; current: Version | null; myDraft: (Version & { status: string; reviewNote: string | null }) | null };
+
+function academicTerm({ academicYear, term }: Kit) {
+  return `${academicYear}–${academicYear + 1} · Term ${term}`;
+}
+
+export function KitLibrary() {
+  const [query, setQuery] = useState("");
+  const load = useCallback((signal: AbortSignal) =>
+    portalRequest<{ kits: (Kit & { title: string })[] }>(`/api/portal/kits?${query}`, { signal }), [query]);
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const filters = new URLSearchParams();
+    new FormData(event.currentTarget).forEach((value, name) => {
+      const filter = String(value).trim();
+      if (filter) filters.set(name, filter);
+    });
+    setQuery(filters.toString());
+  }
+
+  return <>
+    <header className={styles.pageHeading}><h1>Teaching Kits</h1></header>
+    <form className={styles.filters} onSubmit={search}>
+      <label className={styles.field}>Course code<input name="course" placeholder="e.g. MATH146" maxLength={32} /></label>
+      <label className={styles.field}>Academic year begins<input name="year" type="number" min={2000} max={2100} placeholder="e.g. 2026" /></label>
+      <label className={styles.field}>Academic Term<select name="term">
+        <option value="">All terms</option>
+        {[1, 2, 3, 4].map((term) => <option key={term} value={term}>Term {term}</option>)}
+      </select></label>
+      <div className={styles.flex} style={{ alignSelf: "end" }}><button className={styles.button} type="submit">Search Teaching Kits</button></div>
+    </form>
+    <PortalData label="Teaching Kits" load={load}>
+      {({ kits }) => kits.length ? <ul className={styles.kitsGrid} style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {kits.map((kit) => <li key={kit.id}><Link className={styles.kitTile} href={`/portal/kits/${encodeURIComponent(kit.id)}`}>
+          <div><h2>{kit.title}</h2><small>{kit.courseCode}</small></div>
+          <small>{academicTerm(kit)}</small>
+        </Link></li>)}
+      </ul> : <p role="status">No approved Teaching Kits match your search.</p>}
+    </PortalData>
+  </>;
+}
+
+function Materials({ version }: { version: Version }) {
+  return <>
+    {version.body && <p className={styles.materialBody}>{version.body}</p>}
+    {version.items.length > 0 && <ul>
+      {version.items.map((item, index) => {
+        const href = item.kind === "pdf" && item.fileId ? `/api/portal/kit-files/${encodeURIComponent(item.fileId)}` : item.url;
+        const kind = { pdf: "PDF", drive: "Google Drive", youtube: "YouTube" }[item.kind];
+        return href && <li key={index}><a href={href}>{item.label} ({kind})</a></li>;
+      })}
+    </ul>}
+  </>;
+}
+
+export function KitContents({ detail }: { detail: KitDetail }) {
+  const { kit, current, myDraft } = detail;
+  return <>
+    <header className={styles.pageHeading}><div>
+      <h1>{current?.title || "Teaching Kit"}</h1>
+      <p>{kit.courseCode} · {academicTerm(kit)}</p>
+    </div></header>
+    <section className={styles.panel} aria-label="Approved version">
+      {current ? <Materials version={current} /> : <p>No approved version yet.</p>}
+    </section>
+    {!current && myDraft && <section className={styles.panel} aria-label="Your Kit Draft">
+      <h2>Your Kit Draft</h2>
+      <h3>{myDraft.title}</h3>
+      <p>{myDraft.status === "pending" ? "Pending review" : "Rejected"}</p>
+      {myDraft.reviewNote && <p>{myDraft.reviewNote}</p>}
+      <Materials version={myDraft} />
+    </section>}
+  </>;
+}

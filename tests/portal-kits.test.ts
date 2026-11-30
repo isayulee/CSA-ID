@@ -94,6 +94,15 @@ beforeEach(async () => {
 });
 
 describe("access", () => {
+  it.each([
+    ["Teaching Kits", async () => (await import("@/app/portal/kits/page")).default()],
+    ["Teaching Kit details", async () => (await import("@/app/portal/kits/[id]/page")).default(params("kit"))],
+  ])("returns a 404 from %s for signed-out and plain Users", async (_, page) => {
+    await expect(page()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+    await signIn("una");
+    await expect(page()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  });
+
   it("closes every Teaching Kit route to a User who isn't approved", async () => {
     await signIn("ana");
     const { json } = await saveDraft(draft());
@@ -142,6 +151,8 @@ describe("Kit Drafts", () => {
 
     await signIn("ben");
     expect((await readKit(json.kitId)).status).toBe(404);
+    const { default: page } = await import("@/app/portal/kits/[id]/page");
+    await expect(page(params(json.kitId))).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     expect(await (await kitsRoute.GET(get("/api/portal/kits"))).json()).toEqual({ kits: [], myDrafts: [] });
 
     await signIn("admin");
