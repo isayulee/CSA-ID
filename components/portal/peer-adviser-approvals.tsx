@@ -7,14 +7,17 @@ import styles from "./portal.module.css";
 
 type UnapprovedUser = Approvals["unapprovedUsers"][number];
 type ApprovedPeerAdviser = Approvals["advisers"][number];
+type Course = Approvals["courses"][number];
 
 const FAILED = "The change could not be saved. Try again.";
 
+type AdminAction = `peer-advisers/${"approve" | "revoke" | "campus" | "officer"}` | `courses/${"update" | "merge" | "delete"}` | "campuses";
+
 /** Posts one Administrator action; throws with the server's message when it fails. */
-async function post(action: "approve" | "revoke" | "campus" | "officer", body: object) {
+async function post(action: AdminAction, body: object) {
   let response: Response;
   try {
-    response = await fetch(`/api/admin/peer-advisers/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    response = await fetch(`/api/admin/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     throw new Error("The change could not be saved. Check your connection and try again.");
   }
@@ -23,12 +26,17 @@ async function post(action: "approve" | "revoke" | "campus" | "officer", body: o
   throw new Error(result.error || FAILED);
 }
 
-export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Approvals) {
+export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses, courses }: Approvals) {
   const router = useRouter();
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [merge, setMerge] = useState({ from: "", into: "" });
+  // A choice whose Course is gone after a refresh falls back to "Choose", never to whichever Course is listed first.
+  const listed = (code: string) => (courses.some((course) => course.code === code) ? code : "");
+  const mergeFrom = listed(merge.from);
+  const mergeInto = listed(merge.into);
 
   async function submit(run: () => Promise<string>) {
     if (submitting.current) return;
@@ -51,7 +59,7 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
     event.preventDefault();
     const campusId = String(new FormData(event.currentTarget).get("campus"));
     void submit(async () => {
-      await post("approve", { userId: person.id, campusId });
+      await post("peer-advisers/approve", { userId: person.id, campusId });
       return `Approved ${person.name} as a Peer Adviser.`;
     });
   }
@@ -66,7 +74,7 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
       const reason = String(fields.get("reason") ?? "").trim();
       if (!reason) { setError("Give a reason before revoking approval."); return; }
       void submit(async () => {
-        await post("revoke", { userId: adviser.id, reason });
+        await post("peer-advisers/revoke", { userId: adviser.id, reason });
         return `Revoked approval for ${adviser.name}.`;
       });
       return;
@@ -84,10 +92,10 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
     const officerChanged = officerPosition !== adviser.officerPosition || order !== adviser.officerOrder;
     if (!campusChanged && !officerChanged) { setNotice(`No changes to save for ${adviser.name}.`); return; }
     void submit(async () => {
-      if (campusChanged) await post("campus", { userId: adviser.id, campusId });
+      if (campusChanged) await post("peer-advisers/campus", { userId: adviser.id, campusId });
       if (officerChanged) {
         try {
-          await post("officer", { userId: adviser.id, officerPosition, officerOrder: order });
+          await post("peer-advisers/officer", { userId: adviser.id, officerPosition, officerOrder: order });
         } catch (failure) {
           // The Campus change before it is already saved; say so instead of implying nothing was.
           if (campusChanged && failure instanceof Error) throw new Error(`Campus saved, but the Officer position was not: ${failure.message}`);
@@ -95,6 +103,58 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
         }
       }
       return `Saved changes for ${adviser.name}.`;
+    });
+  }
+
+  function addCampus(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const id = String(fields.get("id") ?? "").trim();
+    const name = String(fields.get("name") ?? "").trim();
+    void submit(async () => {
+      await post("campuses", { id, name });
+      form.reset();
+      return `Added the Campus ${name}.`;
+    });
+  }
+
+  function updateCourse(event: FormEvent<HTMLFormElement>, course: Course) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    // The same normalization the server applies, so "math 146" counts as no change to MATH146.
+    const newCode = String(fields.get("code") ?? "").replace(/\s+/g, "").toUpperCase();
+    const title = String(fields.get("title") ?? "").trim();
+    if (newCode === course.code && title === course.title) { setError(""); setNotice(`No changes to save for ${course.code}.`); return; }
+    void submit(async () => {
+      await post("courses/update", { code: course.code, newCode, title });
+      return newCode === course.code ? `Saved changes to ${course.code}.` : `Renamed ${course.code} to ${newCode}.`;
+    });
+  }
+
+  function deleteCourse(event: FormEvent<HTMLFormElement>, course: Course) {
+    event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+    if (!reason) { setNotice(""); setError(`Give a reason before deleting ${course.code}.`); return; }
+    void submit(async () => {
+      await post("courses/delete", { code: course.code, reason });
+      return `Deleted ${course.code}.`;
+    });
+  }
+
+  function mergeCourse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const reason = String(new FormData(form).get("reason") ?? "").trim();
+    const fail = (message: string) => { setNotice(""); setError(message); };
+    if (!mergeFrom || !mergeInto) return fail("Choose the duplicate Course and the Course to keep.");
+    if (mergeFrom === mergeInto) return fail("Choose two different Courses.");
+    if (!reason) return fail(`Give a reason before merging ${mergeFrom}.`);
+    void submit(async () => {
+      await post("courses/merge", { code: mergeFrom, into: mergeInto, reason });
+      form.reset();
+      setMerge({ from: "", into: "" });
+      return `Merged ${mergeFrom} into ${mergeInto}.`;
     });
   }
 
@@ -107,7 +167,7 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
   }
 
   return <>
-    <header className={styles.pageHeading}><div><h1>Peer Adviser approvals</h1><p>Approve Peer Advisers and manage Campus and Officer positions. Every change is recorded in the audit log.</p></div></header>
+    <header className={styles.pageHeading}><div><h1>Peer Adviser approvals</h1><p>Approve Peer Advisers, manage Campus and Officer positions, and keep the Campus and Course lists tidy. Every change is recorded in the audit log.</p></div></header>
     {/* Sticky, so the result stays in view after acting on a form further down the list. */}
     <div className={styles.actionResult}>
       <p role="status">{pending ? "Saving changes…" : notice}</p>
@@ -142,6 +202,60 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses }: Ap
           </div></details>
         </fieldset>
       </form>)}
+      <h2>Campuses</h2>
+      {campuses.length > 0 && <ul className={styles.panel}>{campuses.map((campus) => <li key={campus.id}>{campus.name} <small>{campus.id}</small></li>)}</ul>}
+      <form className={styles.panel} onSubmit={addCampus}>
+        <fieldset className={`${styles.fieldset} ${styles.stack}`} disabled={pending}>
+          <legend>Add a Campus</legend>
+          <div className={styles.formGrid}>
+            <label className={styles.field}>Campus name<input name="name" required maxLength={64} /></label>
+            <label className={styles.field}>Campus ID<input name="id" required pattern="[a-z0-9\-]{2,32}" maxLength={32} aria-describedby="campus-id-hint" /></label>
+          </div>
+          <p id="campus-id-hint"><small>2 to 32 lowercase letters, digits and hyphens, like makati. It can&apos;t be changed later.</small></p>
+          <div><button className={styles.button}>Add Campus</button></div>
+        </fieldset>
+      </form>
+      <h2>Courses</h2>
+      {courses.length === 0 && <p className={styles.panel}>No Courses yet. Peer Advisers add Courses from Settings.</p>}
+      {courses.length > 1 && <form className={styles.panel} onSubmit={mergeCourse} noValidate>
+        <fieldset className={`${styles.fieldset} ${styles.stack}`} disabled={pending}>
+          <legend>Merge a duplicate Course</legend>
+          <p id="merge-hint">Merging moves the duplicate&apos;s Peer Advisers, Teaching Kits and Advising Requests to the Course you keep, then removes the duplicate.</p>
+          <div className={styles.formGrid}>
+            <label className={styles.field}>Duplicate Course<select value={mergeFrom} onChange={(event) => setMerge({ ...merge, from: event.target.value })}>
+              <option value="" disabled>Choose a Course</option>
+              {courses.map((course) => <option key={course.code} value={course.code}>{course.code}: {course.title}</option>)}
+            </select></label>
+            <label className={styles.field}>Course to keep<select value={mergeInto} onChange={(event) => setMerge({ ...merge, into: event.target.value })}>
+              <option value="" disabled>Choose a Course</option>
+              {courses.map((course) => <option key={course.code} value={course.code} disabled={course.code === mergeFrom}>{course.code}: {course.title}</option>)}
+            </select></label>
+          </div>
+          <label className={styles.field}>Reason for merging<input name="reason" maxLength={1000} /></label>
+          <div><button className={styles.secondary} aria-describedby="merge-hint">{mergeFrom && mergeInto ? `Merge ${mergeFrom} into ${mergeInto}` : "Merge Courses"}</button></div>
+        </fieldset>
+      </form>}
+      {courses.map((course) => <section key={course.code} className={`${styles.panel} ${styles.stack}`} aria-label={`${course.code} ${course.title}`}>
+        <form onSubmit={(event) => updateCourse(event, course)}>
+          <fieldset className={`${styles.fieldset} ${styles.stack}`} disabled={pending}>
+            <legend>{course.code} <small>{course.title}</small></legend>
+            <div className={styles.formGrid}>
+              <label className={styles.field}>Course code<input name="code" defaultValue={course.code} required maxLength={64} /></label>
+              <label className={styles.field}>Course title<input name="title" defaultValue={course.title} required maxLength={128} /></label>
+            </div>
+            <div><button className={styles.button}>Save {course.code}</button></div>
+          </fieldset>
+        </form>
+        <details><summary>Delete {course.code}</summary>
+          <form onSubmit={(event) => deleteCourse(event, course)} noValidate>
+            <fieldset className={`${styles.fieldset} ${styles.stack}`} disabled={pending}>
+              <p id={`delete-${course.code}`}>Only a Course nothing uses can be deleted. Merge a Course that is in use instead.</p>
+              <label className={styles.field}>Reason for deleting {course.code}<input name="reason" maxLength={1000} /></label>
+              <div><button className={styles.secondary} aria-describedby={`delete-${course.code}`}>Delete {course.code}</button></div>
+            </fieldset>
+          </form>
+        </details>
+      </section>)}
     </div>
   </>;
 }
