@@ -1,0 +1,4 @@
+anon status=200 admin-shell-text=1
+user status=200 admin-shell-text=1
+pa status=200 admin-shell-text=1
+admin status=200 admin-shell-text=1

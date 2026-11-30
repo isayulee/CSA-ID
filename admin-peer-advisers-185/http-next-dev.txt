@@ -1,0 +1,4 @@
+anon   status=404 cache-control=no-store robots-meta="noindex" admin-text-hits=0
+user   status=404 cache-control=no-store robots-meta="noindex" admin-text-hits=0
+pa     status=404 cache-control=no-store robots-meta="noindex" admin-text-hits=0
+admin  status=200 cache-control=no-store robots-meta="noindex, nofollow" admin-text-hits=1

@@ -1,0 +1,34 @@
+== before any action
+peer_advisers:
+  {"user_id":"verify-bea","campus_id":"makati","officer_position":null,"officer_order":null}
+  {"user_id":"verify-pa","campus_id":"intramuros","officer_position":null,"officer_order":null}
+advising_requests (claimed by/for verify-pa):
+  {"id":"verify-req-done","status":"done","claimed_by_user_id":"verify-pa"}
+  {"id":"verify-req-pending","status":"pending","claimed_by_user_id":"verify-pa"}
+  {"id":"verify-req-resched","status":"rescheduled","claimed_by_user_id":"verify-pa"}
+admin_audit_log (verify-*):
+== after approve (keyboard: Tab, Enter)
+peer_advisers:
+  {"user_id":"verify-bea","campus_id":"makati","officer_position":null,"officer_order":null}
+  {"user_id":"verify-pa","campus_id":"intramuros","officer_position":null,"officer_order":null}
+  {"user_id":"verify-user","campus_id":"makati","officer_position":null,"officer_order":null}
+advising_requests (claimed by/for verify-pa):
+  {"id":"verify-req-done","status":"done","claimed_by_user_id":"verify-pa"}
+  {"id":"verify-req-pending","status":"pending","claimed_by_user_id":"verify-pa"}
+  {"id":"verify-req-resched","status":"rescheduled","claimed_by_user_id":"verify-pa"}
+admin_audit_log (verify-*):
+  {"action":"approve_peer_adviser","target_id":"verify-user","target_label":"verify-user@example.test · Makati","reason":null,"actor_google_sub":"verify-admin"}
+== after campus+officer save, officer clear, revoke with reason
+peer_advisers:
+  {"user_id":"verify-bea","campus_id":"makati","officer_position":null,"officer_order":null}
+  {"user_id":"verify-user","campus_id":"makati","officer_position":null,"officer_order":null}
+advising_requests (claimed by/for verify-pa):
+  {"id":"verify-req-done","status":"done","claimed_by_user_id":"verify-pa"}
+  {"id":"verify-req-pending","status":"pending","claimed_by_user_id":null}
+  {"id":"verify-req-resched","status":"rescheduled","claimed_by_user_id":null}
+admin_audit_log (verify-*):
+  {"action":"approve_peer_adviser","target_id":"verify-user","target_label":"verify-user@example.test · Makati","reason":null,"actor_google_sub":"verify-admin"}
+  {"action":"update_peer_adviser","target_id":"verify-pa","target_label":"verify-pa@example.test · Campus: Makati","reason":null,"actor_google_sub":"verify-admin"}
+  {"action":"update_peer_adviser","target_id":"verify-pa","target_label":"verify-pa@example.test · Officer: Coordinator (#1)","reason":null,"actor_google_sub":"verify-admin"}
+  {"action":"update_peer_adviser","target_id":"verify-pa","target_label":"verify-pa@example.test · Officer position cleared","reason":null,"actor_google_sub":"verify-admin"}
+  {"action":"revoke_peer_adviser","target_id":"verify-pa","target_label":"verify-pa@example.test","reason":"Verification run for #185","actor_google_sub":"verify-admin"}
