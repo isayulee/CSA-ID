@@ -7,8 +7,8 @@ import styles from "./scheduler.module.css";
 /**
  * Posts to one Scheduler endpoint, then reloads the page's data, and answers whether it worked. A refusal
  * because someone else changed the request (403, 404, 409) turns `stale` on: reloading at once could remove
- * the message with the control, so the person reloads when they've read it. The reload turns `stale` off in
- * the same transition, so the control comes back with the fresh data if the request still offers it.
+ * the message with the control, so the person reloads when they've read it. The reload clears the message
+ * in the same transition, so the control comes back with the fresh data if the request still offers it.
  */
 function useSchedulerPost(path: string) {
   const router = useRouter();
@@ -17,6 +17,7 @@ function useSchedulerPost(path: string) {
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const reload = () => startRefresh(() => {
+    setError(null);
     setStale(false);
     router.refresh();
   });
