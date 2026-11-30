@@ -3,7 +3,7 @@ import type { ListedAdvisingRequest, OpenedAdvisingRequest } from "@/lib/portal/
 import type { advisingRequests } from "@/lib/db/schema";
 import type { SchedulerData, SchedulerFilters } from "@/lib/portal/scheduler";
 import { statuses, weekdays } from "./model";
-import { OpenedRequestHeading, SchedulerAction } from "./scheduler-action";
+import { AssignAction, OpenedRequestHeading, SchedulerAction } from "./scheduler-action";
 import styles from "./scheduler.module.css";
 
 const manilaDate = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" });
@@ -142,7 +142,10 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
       </div>
     </>}
     {request.access === "open" && viewer.isPeerAdviser && <SchedulerAction action="claim" requestId={request.id} />}
-    {request.access === "open" && !viewer.isPeerAdviser && <p className={styles.note}>Administrators assign requests instead of claiming them.</p>}
+    {viewer.isAdministrator && (request.status === "pending" || request.status === "rescheduled") && <div>
+      <h3>{request.claimant ? "Reassign" : "Assign"}</h3>
+      <AssignAction requestId={request.id} assignees={data.assignees} claimantName={request.claimant ? claimantLabel(request, viewer.userId) : null} />
+    </div>}
     {mine && <SchedulerAction action="give-back" requestId={request.id} />}
   </section>;
 }
