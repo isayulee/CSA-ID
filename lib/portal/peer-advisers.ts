@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
 import { adminAuditLog, advisingRequests, campuses, peerAdvisers, projectMembers, taskAssignees, users } from "@/lib/db/schema";
@@ -42,6 +42,33 @@ async function loadPeerAdviser(db: PortalDb, id: string) {
 
 const peerAdviserRow = (id: string) => eq(peerAdvisers.userId, id);
 const stillApproved = (db: PortalDb, id: string) => exists(db.select({ userId: peerAdvisers.userId }).from(peerAdvisers).where(peerAdviserRow(id)));
+
+const caseless = (column: typeof users.name | typeof campuses.name) => sql`${column} collate nocase`;
+
+type ApprovalsUser = { id: string; name: string; email: string };
+
+/** What the Peer Adviser approvals screen shows (§14.10). */
+export type PeerAdviserApprovals = {
+  /** Every User who isn't a Peer Adviser yet. */
+  unapprovedUsers: ApprovalsUser[];
+  advisers: (ApprovalsUser & { campusId: string; officerPosition: string | null; officerOrder: number | null })[];
+  campuses: { id: string; name: string }[];
+};
+
+/** The Peer Adviser approvals screen's data, each list by name. Administrators only. */
+export async function listPeerAdviserApprovals({ db, adminSubs }: PortalAdminDeps, actor: Actor):
+  Promise<{ status: 401; body: { error: string } } | { status: 200; body: PeerAdviserApprovals }> {
+  if (!isAdministrator(actor, adminSubs)) return { status: 401, body: { error: "Unauthorized" } };
+  const person = { id: users.id, name: users.name, email: users.email };
+  const [campusRows, unapprovedUsers, advisers] = await Promise.all([
+    db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(caseless(campuses.name)),
+    db.select(person).from(users).leftJoin(peerAdvisers, eq(peerAdvisers.userId, users.id))
+      .where(isNull(peerAdvisers.userId)).orderBy(caseless(users.name), users.email),
+    db.select({ ...person, campusId: peerAdvisers.campusId, officerPosition: peerAdvisers.officerPosition, officerOrder: peerAdvisers.officerOrder })
+      .from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(caseless(users.name), users.email),
+  ]);
+  return { status: 200, body: { campuses: campusRows, unapprovedUsers, advisers } };
+}
 
 /** Approves a User as a Peer Adviser on a Campus: the `peer_advisers` row and its audit entry in one batch (§14.2). */
 export async function approvePeerAdviser({ db, adminSubs }: PortalAdminDeps, actor: Actor, raw: unknown): Promise<PortalResult> {
