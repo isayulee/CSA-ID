@@ -3,10 +3,18 @@
   gap: 24px;
   overflow-wrap: anywhere;
 }
-.heading, .projects {
+.heading, .projects, .projectList {
   display: grid;
   gap: 12px;
 }
+.projectsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tasks .projectsHeader button { min-width: 72px; }
+.tasks .projectsHeader button[aria-expanded="true"] { border-color: var(--crimson); }
 .headingMeta {
   display: flex;
   align-items: center;
@@ -41,7 +49,7 @@
 }
 .boardList {
   display: grid;
-  border-block: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
 }
 .boardRow {
   display: flex;
@@ -53,7 +61,11 @@
 .boardRow + .boardRow { border-top: 1px solid var(--rule); }
 .boardRow .controls { margin-block: 4px; }
 .boardRow a { font-weight: 650; }
-.project .nameForm { max-width: 420px; }
+.projectEditor {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+}
+.projectEditor .nameForm { max-width: 420px; }
 
 .boardControls {
   display: flex;

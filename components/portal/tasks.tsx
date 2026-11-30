@@ -43,7 +43,8 @@ function useTaskChanges() {
       setSaving(false);
     }
   }
-  return { change, busy: saving || refreshing, status: message && <p role={failed ? "alert" : "status"}>{message}</p> };
+  return { change, busy: saving || refreshing, clearStatus: () => setMessage(""),
+    status: message && <p role={failed ? "alert" : "status"}>{message}</p> };
 }
 
 function NameForm({ label, button, initial, maxLength, disabled, primary, submit }: {
@@ -62,27 +63,44 @@ function NameForm({ label, button, initial, maxLength, disabled, primary, submit
 }
 
 export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
-  const { change, busy, status } = useTaskChanges();
+  const { change, busy, clearStatus, status } = useTaskChanges();
+  const [editing, setEditing] = useState(false);
+  const canEdit = projects.some((project) => project.manage);
   return <div className={styles.tasks}>
-    <h1>Tasks</h1>
-    {status}
+    <header className={styles.projectsHeader}>
+      <h1>Tasks</h1>
+      {canEdit && <button type="button" onClick={() => {
+        if (editing) clearStatus();
+        setEditing(!editing);
+      }}
+        aria-expanded={editing} aria-controls="task-project-list" disabled={busy}>
+        {editing ? "Done" : "Edit"}
+      </button>}
+    </header>
     <section className={styles.projects} aria-labelledby="task-projects">
       <h2 id="task-projects">Projects</h2>
-      {projects.length === 0 && <p>You have no Projects yet.</p>}
-      {projects.map((project) => <section className={styles.project} key={project.id}>
-        <h3>{project.name}</h3>
-        {project.boards.length ? <ul className={styles.boardList}>
-          {project.boards.map((board, index) => <li className={styles.boardRow} key={board.id}>
-            <Link href={`/portal/tasks/${encodeURIComponent(board.id)}`}>{board.name}</Link>
-            {project.manage && project.boards.length > 1 && <div className={styles.controls}>
-              <button disabled={busy || index === 0} onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: -1 })}>Move Board up</button>
-              <button disabled={busy || index === project.boards.length - 1} onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: 1 })}>Move Board down</button>
-            </div>}
-          </li>)}
-        </ul> : <p>No Boards in this Project.</p>}
-        {project.manage && <NameForm label="Board name" button="Create Board" maxLength={64} disabled={busy} primary
-          submit={(name) => change("structure", { action: "create-board", projectId: project.id, name })} />}
-      </section>)}
+      {status}
+      <div id="task-project-list" className={styles.projectList}>
+        {projects.length === 0 && <p>You have no Projects yet.</p>}
+        {projects.map((project) => <section className={styles.project} key={project.id}>
+          <h3>{project.name}</h3>
+          {project.boards.length ? <ul className={styles.boardList}>
+            {project.boards.map((board, index) => <li className={styles.boardRow} key={board.id}>
+              <Link href={`/portal/tasks/${encodeURIComponent(board.id)}`}>{board.name}</Link>
+              {editing && project.manage && project.boards.length > 1 && <div className={styles.controls}>
+                <button disabled={busy || index === 0} aria-label={`Move Board up: ${board.name}`}
+                  onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: -1 })}>Move Board up</button>
+                <button disabled={busy || index === project.boards.length - 1} aria-label={`Move Board down: ${board.name}`}
+                  onClick={() => change("structure", { action: "move-board", boardId: board.id, direction: 1 })}>Move Board down</button>
+              </div>}
+            </li>)}
+          </ul> : <p>No Boards in this Project.</p>}
+          {editing && project.manage && <div className={styles.projectEditor}>
+            <NameForm label="Board name" button="Create Board" maxLength={64} disabled={busy} primary
+              submit={(name) => change("structure", { action: "create-board", projectId: project.id, name })} />
+          </div>}
+        </section>)}
+      </div>
     </section>
   </div>;
 }
