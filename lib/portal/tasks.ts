@@ -120,11 +120,34 @@ export type TaskView = {
   assignees: { userId: string; name: string }[];
 };
 
-export async function loadBoard(db: PortalDb, actor: PortalActor, boardId: string) {
+export async function boardContext(db: PortalDb, actor: PortalActor, boardId: string) {
   const [board] = await db.select().from(boards).where(eq(boards.id, boardId)).limit(1);
   if (!board) return null;
   const access = await projectAccess(db, actor, board.projectId);
-  if (!access) return null;
+  return access ? { board, access } : null;
+}
+
+export async function taskAssigneeOptions(db: PortalDb, projectId: string) {
+  const [[project], candidates, members] = await Promise.all([
+    db.select().from(projects).where(eq(projects.id, projectId)).limit(1),
+    db.select({ userId: users.id, name: users.name, studentAssistant: peerAdvisers.studentAssistant, officerPosition: peerAdvisers.officerPosition })
+      .from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name), asc(users.id)),
+    db.select({ userId: projectMembers.userId }).from(projectMembers).where(eq(projectMembers.projectId, projectId)),
+  ]);
+  if (!project) return [];
+  const memberIds = new Set(members.map(({ userId }) => userId));
+  const membership = new Set([projectId]);
+  const noMembership = new Set<string>();
+  return candidates.filter((candidate) => isMember(project,
+    { studentAssistant: candidate.studentAssistant, officer: candidate.officerPosition !== null },
+    memberIds.has(candidate.userId) ? membership : noMembership,
+  )).map(({ userId, name }) => ({ userId, name }));
+}
+
+export async function loadBoard(db: PortalDb, actor: PortalActor, boardId: string) {
+  const context = await boardContext(db, actor, boardId);
+  if (!context) return null;
+  const { board, access } = context;
 
   const [columnRows, taskRows, assigneeRows] = await db.batch([
     db.select({ id: boardColumns.id, name: boardColumns.name, position: boardColumns.position, isDone: boardColumns.isDone })

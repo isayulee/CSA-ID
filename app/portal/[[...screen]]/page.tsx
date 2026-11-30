@@ -3,7 +3,7 @@ import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
 import { getDb } from "@/lib/db";
 import { requirePeerAdviserPage } from "@/lib/portal/access";
-import { listProjects, loadBoard } from "@/lib/portal/tasks";
+import { listProjects, loadBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
 import { notFound } from "next/navigation";
 import { AdviserDesk } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
@@ -36,8 +36,10 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
 
     const board = await loadBoard(db, actor, itemId);
     if (!board) notFound();
+    const assignees = board.project.manage && !board.board.archived && !board.project.archived
+      ? await taskAssigneeOptions(db, board.project.id) : [];
     return <PortalShell area="tasks" preview={false} showTasks>
-      <TasksBoard data={board} viewerId={actor.user.id} />
+      <TasksBoard data={board} viewerId={actor.user.id} assignees={assignees} />
     </PortalShell>;
   }
 

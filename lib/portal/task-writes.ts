@@ -5,7 +5,7 @@ import { z } from "zod";
 import { boardColumns, boards, peerAdvisers, projectMembers, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { portalFail, type PortalActor, type PortalDb, type PortalResult } from "./access";
 import { firstIssue, isoDate } from "./input";
-import { isMember, projectAccess, type ProjectAccess, type TaskView } from "./tasks";
+import { boardContext, isMember, type ProjectAccess, type TaskView } from "./tasks";
 
 // The write path of the Tasks board (§15.2, §15.4, §15.5): creating, editing, assigning, moving and deleting Tasks.
 
@@ -39,14 +39,6 @@ const BAD_ASSIGNEES = portalFail(400, "Assign Peer Advisers who are members of t
 const now = () => Math.floor(Date.now() / 1000);
 
 type Context = { board: typeof boards.$inferSelect; access: ProjectAccess };
-
-/** Board then Project access, from the Session's User only. Null answers a missing Board and a hidden one alike. */
-async function boardContext(db: PortalDb, actor: PortalActor, boardId: string): Promise<Context | null> {
-  const [board] = await db.select().from(boards).where(eq(boards.id, boardId)).limit(1);
-  if (!board) return null;
-  const access = await projectAccess(db, actor, board.projectId);
-  return access ? { board, access } : null;
-}
 
 async function taskContext(db: PortalDb, actor: PortalActor, taskId: string) {
   const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId)).limit(1);
