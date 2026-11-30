@@ -1,0 +1,17 @@
+[
+  {
+    "results": [
+      {
+        "courses": "VRF101:Verify Calculus | VRF200:Verify Physics",
+        "taught": "VRF101",
+        "kit": "VRF101",
+        "req": null,
+        "audit": "approve_peer_adviser verify-user@example.test · Makati [] | update_peer_adviser verify-pa@example.test · Campus: Makati [] | update_peer_adviser verify-pa@example.test · Officer: Coordinator (#1) [] | update_peer_adviser verify-pa@example.test · Officer position cleared [] | revoke_peer_adviser verify-pa@example.test [Verification run for #185] | update_peer_adviser verify-user@example.test · Campus: Intramuros [] | update_course VRF200: Verify Physics [] | merge_course VRF101-0 → VRF101 [Duplicate of VRF101] | delete_course VRF999 [Never offered] | add_campus Verify Campus []"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  }
+]

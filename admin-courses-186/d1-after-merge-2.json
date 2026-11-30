@@ -1,0 +1,15 @@
+[
+  {
+    "results": [
+      {
+        "req": "VRF101",
+        "dup_left": 0,
+        "reason": "Second duplicate of VRF101"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  }
+]

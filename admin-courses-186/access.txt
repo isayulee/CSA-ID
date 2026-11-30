@@ -1,0 +1,4 @@
+courses/update pa=401
+courses/merge pa=401
+courses/delete pa=401
+campuses pa=401
