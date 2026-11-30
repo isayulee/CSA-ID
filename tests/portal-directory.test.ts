@@ -61,6 +61,13 @@ beforeEach(() => {
   state.bindings = { ADMIN_GOOGLE_SUBS: "sub-admin" };
 });
 
+it("returns a 404 from the Directory page for signed-out and plain Users", async () => {
+  const { default: page } = await import("@/app/portal/directory/page");
+  await expect(page()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  await signIn("una");
+  await expect(page()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+});
+
 describe("GET /api/portal/directory", () => {
   it("is closed to a signed-out visitor and a User who isn't approved", async () => {
     const signedOut = await getDirectory();

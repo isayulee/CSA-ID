@@ -4,7 +4,7 @@ import { peerAdvisers, profiles, publishedProfiles, users } from "@/lib/db/schem
 import type { PortalDb, PortalResult } from "./access";
 
 /** One Peer Adviser in the Directory (§14.3). `photoUrl` and `profileUrl` are set only for a Published Profile. */
-type DirectoryEntry = {
+export type DirectoryEntry = {
   userId: string;
   name: string;
   officerPosition: string | null;
