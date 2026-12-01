@@ -1,22 +1,21 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { courseCategories, type CourseCategory } from "@/lib/course-categories";
 import { AvailabilityGrid } from "./people";
 import { PortalData, portalRequest } from "./portal-data";
 import styles from "./portal.module.css";
 
-type Course = { code: string; title: string };
 type Campus = { id: string; name: string };
 type Availability = { weekday: number; hour: number };
-type Preferences = { campusId: string; courseCodes: string[]; availability: Availability[] };
+type Preferences = { campusId: string; courseCategories: CourseCategory[]; availability: Availability[] };
 
 async function loadSettings(signal: AbortSignal) {
-  const [settings, campuses, courses] = await Promise.all([
+  const [settings, campuses] = await Promise.all([
     portalRequest<{ peerAdviser: Preferences | null }>("/api/portal/me", { signal }),
     portalRequest<{ campuses: Campus[] }>("/api/portal/campuses", { signal }),
-    portalRequest<{ courses: Course[] }>("/api/portal/courses", { signal }),
   ]);
-  return { ...settings, ...campuses, ...courses };
+  return { ...settings, ...campuses };
 }
 
 function save<T>(url: string, body: object) {
@@ -67,8 +66,7 @@ function SettingsForm({ title, button, onSave, children }: {
   </form>;
 }
 
-function SettingsPanels({ peerAdviser, campuses, courses }: { peerAdviser: Preferences; campuses: Campus[]; courses: Course[] }) {
-  const [courseList, setCourseList] = useState(courses);
+function SettingsPanels({ peerAdviser, campuses }: { peerAdviser: Preferences; campuses: Campus[] }) {
   return <div className={styles.stack}>
     <SettingsForm title="Campus" button="Save Campus" onSave={async (data) => {
       await save("/api/portal/me/campus", { campusId: data.get("campus") });
@@ -81,21 +79,13 @@ function SettingsPanels({ peerAdviser, campuses, courses }: { peerAdviser: Prefe
       </label>
     </SettingsForm>
     <SettingsForm title="Courses taught" button="Save Courses" onSave={async (data) => {
-      await save("/api/portal/me/courses", { courseCodes: data.getAll("course") });
+      await save("/api/portal/me/course-categories", { courseCategories: data.getAll("category") });
     }}>
-      {courseList.length ? <div className={styles.formGrid}>
-        {courseList.map(({ code, title }) => <label key={code}>
-          <input type="checkbox" name="course" value={code} defaultChecked={peerAdviser.courseCodes.includes(code)} /> {code} · {title}
+      <div className={styles.courseChoices}>
+        {courseCategories.map((category) => <label key={category} className={styles.courseChoice}>
+          <input type="checkbox" name="category" value={category} defaultChecked={peerAdviser.courseCategories.includes(category)} />
+          <span>{category}</span>
         </label>)}
-      </div> : <p>No Courses are listed yet.</p>}
-    </SettingsForm>
-    <SettingsForm title="Course" button="Add Course" onSave={async (data) => {
-      const { course } = await save<{ course: Course }>("/api/portal/courses", { code: data.get("code"), title: data.get("title") });
-      setCourseList((list) => [...list.filter(({ code }) => code !== course.code), course].sort((a, b) => a.code.localeCompare(b.code)));
-    }}>
-      <div className={styles.formGrid}>
-        <label className={styles.field}>Course code<input name="code" required maxLength={64} /></label>
-        <label className={styles.field}>Course title<input name="title" required maxLength={128} /></label>
       </div>
     </SettingsForm>
     <SettingsForm title="Weekly Availability" button="Save Availability" onSave={async (data) => {

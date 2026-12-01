@@ -14,6 +14,7 @@ const courseRoute = await import("@/app/api/portal/courses/route");
 const campusRoute = await import("@/app/api/portal/campuses/route");
 const me = await import("@/app/api/portal/me/route");
 const myCampus = await import("@/app/api/portal/me/campus/route");
+const myCourseCategories = await import("@/app/api/portal/me/course-categories/route");
 const myCourses = await import("@/app/api/portal/me/courses/route");
 const myAvailability = await import("@/app/api/portal/me/availability/route");
 const updateCourse = await import("@/app/api/admin/courses/update/route");
@@ -66,33 +67,18 @@ describe("Course list", () => {
   it("is closed to a User who isn't approved", async () => {
     await signIn("una");
     for (const response of [await courseRoute.GET(get("/api/portal/courses")), await campusRoute.GET(get("/api/portal/campuses")), await me.GET(get("/api/portal/me")),
-      await courseRoute.POST(post("/api/portal/courses", { code: "PHYS141", title: "Physics" })), await myAvailability.POST(post("/api/portal/me/availability", { slots: [] }))]) {
+      await myAvailability.POST(post("/api/portal/me/availability", { slots: [] }))]) {
       expect(response.status).toBe(403);
     }
-    expect(await t.db.select().from(courses).where(eq(courses.code, "PHYS141"))).toEqual([]);
   });
 
-  it("lets a Peer Adviser add a Course with a normalized code and rejects a duplicate", async () => {
+  it("allows a Peer Adviser to read the existing Course list only", async () => {
     await signIn("ana");
-    const response = await courseRoute.POST(post("/api/portal/courses", { code: " chm11-3 l ", title: "Chemistry Lab" }));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, course: { code: "CHM11-3L", title: "Chemistry Lab" } });
-    expect((await courseRoute.POST(post("/api/portal/courses", { code: "math 146", title: "Again" }))).status).toBe(409);
-    expect((await courseRoute.POST(post("/api/portal/courses", { code: "146MATH", title: "Bad" }))).status).toBe(400);
-    expect((await courseRoute.POST(post("/api/portal/courses", { code: "MATH-", title: "Bad" }))).status).toBe(400);
-    const [row] = await t.db.select().from(courses).where(eq(courses.code, "CHM11-3L"));
-    expect(row.createdByUserId).toBe("ana");
-    const list = await (await courseRoute.GET(get("/api/portal/courses"))).json() as { courses: { code: string }[] };
-    expect(list.courses.map((c) => c.code)).toEqual(["CHM11-3L", "CS210", "MATH146"]);
+    expect(courseRoute).not.toHaveProperty("POST");
+    expect(await (await courseRoute.GET(get("/api/portal/courses"))).json()).toEqual({
+      courses: [{ code: "CS210", title: "Data Structures" }, { code: "MATH146", title: "Calculus 1" }],
+    });
     expect(await (await campusRoute.GET(get("/api/portal/campuses"))).json()).toEqual({ campuses: [{ id: "intramuros", name: "Intramuros" }, { id: "makati", name: "Makati" }] });
-  });
-
-  it("lets an Administrator who isn't a Peer Adviser add a Course too, unaudited like a Peer Adviser's", async () => {
-    await signIn("admin");
-    expect((await courseRoute.POST(post("/api/portal/courses", { code: "eng 101", title: "English" }))).status).toBe(200);
-    const [row] = await t.db.select().from(courses).where(eq(courses.code, "ENG101"));
-    expect(row.createdByUserId).toBe("admin");
-    expect(await t.db.select().from(adminAuditLog)).toEqual([]);
   });
 });
 
@@ -102,7 +88,23 @@ describe("a Peer Adviser's own Campus, courses taught and Availability", () => {
     expect((await myCampus.POST(post("/api/portal/me/campus", { campusId: "makati" }))).status).toBe(200);
     expect((await myCourses.POST(post("/api/portal/me/courses", { courseCodes: ["math 146", "CS210", "MATH146"] }))).status).toBe(200);
     expect((await myAvailability.POST(post("/api/portal/me/availability", { slots: [{ weekday: 1, hour: 8 }, { weekday: 6, hour: 16 }, { weekday: 1, hour: 8 }] }))).status).toBe(200);
-    expect(await (await me.GET(get("/api/portal/me"))).json()).toEqual({ peerAdviser: { campusId: "makati", courseCodes: ["CS210", "MATH146"], availability: [{ weekday: 1, hour: 8 }, { weekday: 6, hour: 16 }] } });
+    expect(await (await me.GET(get("/api/portal/me"))).json()).toEqual({ peerAdviser: { campusId: "makati", courseCategories: [], courseCodes: ["CS210", "MATH146"], availability: [{ weekday: 1, hour: 8 }, { weekday: 6, hour: 16 }] } });
+  });
+
+  it("saves only the three Course categories for the signed-in Peer Adviser", async () => {
+    const path = "/api/portal/me/course-categories";
+    await signIn("ben");
+    expect((await myCourseCategories.POST(post(path, { courseCategories: ["Science"] }))).status).toBe(200);
+    await signIn("ana");
+    expect((await myCourseCategories.POST(post(path, { userId: "ben", courseCategories: ["Mathematics", "Professional Courses"] }))).status).toBe(200);
+    expect((await myCourseCategories.POST(post(path, { courseCategories: ["CS210"] }))).status).toBe(400);
+    expect(await (await me.GET(get("/api/portal/me"))).json()).toMatchObject({
+      peerAdviser: { courseCategories: ["Professional Courses", "Mathematics"], courseCodes: ["CS210", "MATH146"] },
+    });
+    await signIn("ben");
+    expect(await (await me.GET(get("/api/portal/me"))).json()).toMatchObject({ peerAdviser: { courseCategories: ["Science"] } });
+    expect((await myCourseCategories.POST(post(path, { courseCategories: [] }))).status).toBe(200);
+    expect(await (await me.GET(get("/api/portal/me"))).json()).toMatchObject({ peerAdviser: { courseCategories: [] } });
   });
 
   it("rejects slots outside Monday to Saturday, 08:00 to 17:00, and unknown Courses or Campuses", async () => {

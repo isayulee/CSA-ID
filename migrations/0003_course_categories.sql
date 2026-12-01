@@ -1,0 +1,1 @@
+ALTER TABLE `peer_advisers` ADD `course_categories` text DEFAULT '[]' NOT NULL;

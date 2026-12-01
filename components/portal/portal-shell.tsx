@@ -7,7 +7,7 @@ import styles from "./adviser-desk.module.css";
 
 const navigation = [
   { area: "home", href: "/portal", label: "Overview", live: true },
-  { area: "scheduler", href: "/portal/scheduler", label: "Scheduler" },
+  { area: "scheduler", href: "/portal/scheduler", label: "Scheduler", live: true },
   { area: "tasks", href: "/portal/tasks", label: "Tasks" },
   { area: "kits", href: "/portal/kits", label: "Teaching Kits", live: true },
   { area: "directory", href: "/portal/directory", label: "Directory", live: true },

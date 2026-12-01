@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { profileMutation, type DashboardData } from "./dashboard-editor";
 import { ProfileCard } from "./profile-card";
+import desk from "./portal/adviser-desk.module.css";
 import styles from "./portal/portal.module.css";
 import wizard from "./setup-wizard.module.css";
 import { isCsaEvaluationForm } from "@/lib/evaluation-form";
@@ -110,7 +111,7 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
           {published ? <div className="formStack">
             <p>Program this URL into your NFC Card: <strong>{permanentUrl}</strong></p>
             <div className={styles.flex}>
-              <Link className={styles.button} href={`/id/${claimedSlug}`}>Open Published Profile</Link>
+              <Link className={desk.primary} href={`/id/${claimedSlug}`}>Open Published Profile</Link>
               <Link className={styles.secondary} href="/dashboard">Go to dashboard</Link>
             </div>
           </div> : <div className="formStack">
@@ -154,9 +155,9 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
           <p className={wizard.status} role="status">{message}</p>
           {!published && <div className={styles.flex}>
             {step > 0 && <button className={styles.secondary} disabled={busy} type="button" onClick={() => go(step === 4 ? 2 : step - 1)}>Back</button>}
-            {step < 2 && <button className={styles.button} disabled={busy} type="button" onClick={saveAndContinue}>Save and continue</button>}
-            {step === 2 && <button className={styles.button} disabled={busy} type="button" onClick={() => go(claimedSlug ? 4 : 3)}>{avatarUrl ? "Continue" : "Continue without a photo"}</button>}
-            {step === 4 && <button className={styles.button} disabled={busy} type="button" onClick={publish}>Publish profile</button>}
+            {step < 2 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy} type="button" onClick={saveAndContinue}>Save and continue</button>}
+            {step === 2 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy} type="button" onClick={() => go(claimedSlug ? 4 : 3)}>{avatarUrl ? "Continue" : "Continue without a photo"}</button>}
+            {step === 4 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy} type="button" onClick={publish}>Publish profile</button>}
           </div>}
         </section>
         <aside className={styles.profilePreview} aria-label="Draft Profile preview">

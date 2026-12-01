@@ -9,6 +9,7 @@
   --control: #ad9388;
   --accent: #931d30;
   --button: #941d30;
+  --button-hover: color-mix(in srgb, var(--button) 88%, black);
   --rail: #791525;
   --rail-ink: #fff5ee;
   --rail-muted: #f3d1cd;
@@ -295,11 +296,12 @@
 .sheetTable thead { background: var(--soft); font-size: 14px; }
 .sheetTable tbody tr { position: relative; border-top: 1px solid var(--line); }
 .sheetTable tbody th { padding: 0; width: 41%; }
+.sheetTable tbody th > span { display: block; padding: 9px 16px; }
 .sheetTable tbody button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 64px; padding: 9px 16px; text-align: start; border: 0; background: transparent; cursor: pointer; }
 .sheetTable tbody button::after { content: ""; position: absolute; inset: 0; }
 .sheetTable tbody button:focus-visible { outline-offset: -3px; }
 .sheetTable tbody tr:hover { background: var(--soft); }
-.sheetTable tbody button small { display: block; margin-top: 2px; color: var(--muted); font-weight: 550; }
+.sheetTable tbody th small { display: block; margin-top: 2px; color: var(--muted); font-weight: 550; }
 .sheetTable tbody button svg { flex: none; color: var(--accent); }
 .sheetTable tbody td { font-size: 14px; }
 .availabilityMatches { list-style: none; padding: 0; border-top: 1px solid var(--line); }
@@ -325,7 +327,10 @@
 }
 .profileWorkspace :global(.profileCard) :is(:global(.profileRole), :global(.profileBio)) { margin-bottom: 14px; }
 .profileWorkspace header > span:not([data-status="approved"]) { background: var(--soft); color: var(--accent); }
-.profileWorkspace [aria-label="Profile actions"] { position: static; }
+.main:has(> .profileWorkspace) {
+  --profile-footer-gap: 12px;
+  padding-bottom: var(--profile-footer-gap);
+}
 .desk .primary { text-decoration: none; }
 .panel { display: grid; gap: 15px; padding: clamp(17px, 3vw, 26px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .panel fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }

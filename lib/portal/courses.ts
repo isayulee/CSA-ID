@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
 import { adminAuditLog, advisingRequests, campuses, courses, peerAdviserCourses, teachingKits } from "@/lib/db/schema";
-import { portalFail, type PortalActor, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
+import { portalFail, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { auditColumns } from "./audit";
 import { constraintFailed } from "./batch";
 
@@ -20,7 +20,6 @@ export const courseCode = z.string().max(64).transform(normalizeCourseCode)
 const courseTitle = z.string().trim().min(1).max(128);
 const reason = z.string().trim().min(1).max(1000);
 
-const addCourseInput = z.object({ code: courseCode, title: courseTitle });
 const updateCourseInput = z.object({ code: courseCode, newCode: courseCode, title: courseTitle });
 const mergeCourseInput = z.object({ code: courseCode, into: courseCode, reason });
 const deleteCourseInput = z.object({ code: courseCode, reason });
@@ -42,16 +41,6 @@ export async function listCourses(db: PortalDb): Promise<PortalResult> {
 export async function listCampuses(db: PortalDb): Promise<PortalResult> {
   const rows = await db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(asc(campuses.name));
   return { status: 200, body: { campuses: rows } };
-}
-
-/** A Peer Adviser or Administrator adds a Course. Not audited: it is a Peer Adviser's own action. */
-export async function addCourse(db: PortalDb, actor: PortalActor, raw: unknown): Promise<PortalResult> {
-  const parsed = addCourseInput.safeParse(raw);
-  if (!parsed.success) return portalFail(400, firstIssue(parsed.error));
-  const { code, title } = parsed.data;
-  const result = await db.insert(courses).values({ code, title, createdByUserId: actor.user.id }).onConflictDoNothing();
-  if (!result.meta.changes) return portalFail(409, `${code} is already on the Course list`);
-  return { status: 200, body: { ok: true, course: { code, title } } };
 }
 
 const courseRow = (code: string) => eq(courses.code, code);

@@ -1,3 +1,5 @@
+import type { CourseCategory } from "@/lib/course-categories";
+
 export const campuses = ["Intramuros", "Makati"];
 export type Course = { code: string; title: string };
 export const courses: Course[] = [
@@ -19,7 +21,7 @@ type RequestStatus = keyof typeof statuses;
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const hours = Array.from({ length: 9 }, (_, i) => i + 8);
 
-export type Adviser = { id: string; name: string; campus: string; position: string; order: number; courses: string[]; slots: string[] };
+export type Adviser = { id: string; name: string; campus: string; position: string; order: number; courses: string[]; courseCategories?: CourseCategory[]; slots: string[] };
 export type AdvisingRequest = {
   id: string; course: string; campus: string; topic: string; status: RequestStatus;
   sheet: "schedule" | "plan-ahead";

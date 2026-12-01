@@ -153,7 +153,7 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
           {status === "published" ? "Published Profile" : status === "suspended" ? "Suspended Profile" : "Draft Profile"}
         </span>
       </header>
-      <div className={styles.profilePanels}>
+      <div className={`${styles.profilePanels} ${styles.editorPanels}`}>
         <section className={styles.profileFields} aria-label="Edit Draft Profile">
           <div className={styles.tabs} role="group" aria-label="Profile sections">
             {sections.map((item) => (
@@ -258,9 +258,26 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
               </Link>
             )}
           </div>
-          <div className="phoneFrame"><div className="phoneTop"><span /></div><ProfileCard compact name={name || "Your name"} roleTitle={roleTitle} bio={bio} studentNumber={showStudentNumber ? studentNumber.trim() : undefined} primary={color} avatarUrl={avatarUrl} coverUrl={backgroundUrl} appearance={appearance} socialLinks={links.filter((link) => link.url.trim()).map(({ service }) => ({ service, label: labels[service] }))} /></div>
+          <div className={`phoneFrame ${styles.editorPhone}`}>
+            <div className="phoneTop" aria-hidden="true"><span /></div>
+            <div className={styles.editorPhoneScreen} role="region" aria-label="Phone screen" tabIndex={0}>
+              <ProfileCard compact name={name || "Your name"} roleTitle={roleTitle} bio={bio} studentNumber={showStudentNumber ? studentNumber.trim() : undefined} primary={color} avatarUrl={avatarUrl} coverUrl={backgroundUrl} appearance={appearance} socialLinks={links.filter((link) => link.url.trim()).map(({ service }) => ({ service, label: labels[service] }))} />
+            </div>
+          </div>
         </aside>
       </div>
+      <details className={styles.profileAccount}>
+        <summary>Sign-in and data</summary>
+        <div className={styles.stack}>
+          <div><strong>{initial.user.name || initial.user.email}</strong><br /><small>{initial.user.email}</small></div>
+          <div className={styles.flex}>
+            {initial.canReviewReports && <Link className={styles.secondary} href="/admin">Abuse Reports</Link>}
+            <a className={styles.secondary} href="/api/profile/export" download>Export my data</a>
+            <button className={styles.secondary} disabled={busy} type="button" onClick={deleteAccount}>Delete account</button>
+            <form action="/logout" method="post"><button className={styles.secondary} type="submit">Sign out</button></form>
+          </div>
+        </div>
+      </details>
       <footer className={styles.profileFooter} aria-label="Profile actions">
         <div className={styles.flex}>
           <button className={styles.secondary} disabled={busy} type="button" onClick={() => save()}>Save draft</button>
@@ -274,18 +291,6 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
           <span role="status">{notice}</span>
         </div>
       </footer>
-      <details className={styles.profileAccount}>
-        <summary>Sign-in and data</summary>
-        <div className={styles.stack}>
-          <div><strong>{initial.user.name || initial.user.email}</strong><br /><small>{initial.user.email}</small></div>
-          <div className={styles.flex}>
-            {initial.canReviewReports && <Link className={styles.secondary} href="/admin">Abuse Reports</Link>}
-            <a className={styles.secondary} href="/api/profile/export" download>Export my data</a>
-            <button className={styles.secondary} disabled={busy} type="button" onClick={deleteAccount}>Delete account</button>
-            <form action="/logout" method="post"><button className={styles.secondary} type="submit">Sign out</button></form>
-          </div>
-        </div>
-      </details>
     </div>
   );
 }
