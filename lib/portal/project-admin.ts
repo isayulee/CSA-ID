@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
-import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects } from "@/lib/db/schema";
+import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks } from "@/lib/db/schema";
 import { auditColumns } from "./audit";
 import { portalFail, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { inIds } from "./batch";
@@ -115,7 +115,8 @@ export async function archiveProject({ db, adminSubs }: PortalAdminDeps, actor: 
 }
 
 /**
- * Sets a custom Project's members to exactly `memberIds`: adds the new ones and removes the rest.
+ * Sets a custom Project's members to exactly `memberIds`: adds the new ones, removes the rest and drops
+ * their assignments on this Project's Tasks.
  * Only an Administrator does this; members never leave on their own (§15.1).
  */
 export async function updateProjectMembers({ db, adminSubs }: PortalAdminDeps, actor: Actor, raw: unknown): Promise<PortalResult> {
@@ -129,6 +130,9 @@ export async function updateProjectMembers({ db, adminSubs }: PortalAdminDeps, a
   const [entry] = await db.batch([
     db.insert(adminAuditLog).select(db.select(auditColumns({ actorGoogleSub: actor.googleSub, action: "update_project_members", targetType: "project", targetId: projectId, targetLabel: label }))
       .from(projects).where(openCustomProject(projectId))),
+    // Assignees must be members (§15.2), so a removed member's assignments on this Project's Tasks go too, as on revocation (§15.3).
+    db.delete(taskAssignees).where(and(sql`not ${inIds(taskAssignees.userId, memberIds)}`, stillOpenCustom,
+      inArray(taskAssignees.taskId, db.select({ id: tasks.id }).from(tasks).innerJoin(boards, eq(boards.id, tasks.boardId)).where(eq(boards.projectId, projectId))))),
     db.delete(projectMembers).where(and(eq(projectMembers.projectId, projectId), sql`not ${inIds(projectMembers.userId, memberIds)}`, stillOpenCustom)),
     insertMembers(db, projectId, memberIds, stillOpenCustom),
   ]);

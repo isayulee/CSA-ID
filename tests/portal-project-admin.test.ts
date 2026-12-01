@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects, users } from "@/lib/db/schema";
+import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -175,6 +175,23 @@ describe("pick a custom Project's members", () => {
     expect((await auditFor(projectId)).at(-1)).toEqual({ action: "update_project_members", actor: "sub-admin", label: "2 members" });
     expect((await call("members", { projectId, memberIds: [] })).status).toBe(200);
     expect(await membersOf(projectId)).toEqual([]);
+  });
+
+  it("drops a removed member's assignments on this Project's Tasks only, and keeps the Tasks", async () => {
+    const projectId = await createProject(["pam", "sue"]);
+    const otherId = await createProject(["pam"]);
+    const taskOn = async (project: string, id: string) => {
+      const [board] = await t.db.select({ id: boards.id }).from(boards).where(eq(boards.projectId, project));
+      const [column] = await t.db.select({ id: boardColumns.id }).from(boardColumns).where(eq(boardColumns.boardId, board.id)).limit(1);
+      await t.db.insert(tasks).values({ id, boardId: board.id, columnId: column.id, position: 1024, title: id });
+      await t.db.insert(taskAssignees).values([{ taskId: id, userId: "pam" }, ...(project === projectId ? [{ taskId: id, userId: "sue" }] : [])]);
+    };
+    await taskOn(projectId, "task-here");
+    await taskOn(otherId, "task-elsewhere");
+    expect((await call("members", { projectId, memberIds: ["sue"] })).status).toBe(200);
+    const assignees = await t.db.select({ taskId: taskAssignees.taskId, userId: taskAssignees.userId }).from(taskAssignees).orderBy(asc(taskAssignees.taskId), asc(taskAssignees.userId));
+    expect(assignees).toEqual([{ taskId: "task-elsewhere", userId: "pam" }, { taskId: "task-here", userId: "sue" }]);
+    expect((await t.db.select({ id: tasks.id }).from(tasks)).map((r) => r.id).sort()).toEqual(["task-elsewhere", "task-here"]);
   });
 
   it("refuses a User who is not a Peer Adviser and changes nothing", async () => {
