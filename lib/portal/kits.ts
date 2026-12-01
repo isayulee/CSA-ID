@@ -47,6 +47,7 @@ const kitDraftInput = z.object({
   items: z.array(kitItem).max(50, "A Teaching Kit holds at most 50 items"),
   /** The approved version the author was editing; null for a new kit. Left out, the kit's current version is used. */
   baseVersionId: z.string().min(1).max(64).nullable().optional(),
+  pendingVersionId: z.string().min(1).max(64).optional(),
 });
 type KitItemInput = z.infer<typeof kitItem>;
 
@@ -124,7 +125,7 @@ export async function saveKitDraft(deps: KitDeps, actor: PortalActor, raw: unkno
   const { db } = deps;
   const parsed = kitDraftInput.safeParse(raw);
   if (!parsed.success) return portalFail(400, firstIssue(parsed.error));
-  const { courseCode: code, academicYear, term, title, body, items, baseVersionId } = parsed.data;
+  const { courseCode: code, academicYear, term, title, body, items, baseVersionId, pendingVersionId } = parsed.data;
 
   const [course] = await db.select({ code: courses.code }).from(courses).where(eq(courses.code, code)).limit(1);
   if (!course) return portalFail(400, "Choose a Course from the list");
@@ -132,10 +133,13 @@ export async function saveKitDraft(deps: KitDeps, actor: PortalActor, raw: unkno
   if (fileIds.length && await countUsableFiles(db, actor, fileIds) !== fileIds.length) return FILE_GONE;
 
   const kitTerm = and(eq(teachingKits.courseCode, code), eq(teachingKits.academicYear, academicYear), eq(teachingKits.term, term));
-  await db.insert(teachingKits).values({ id: crypto.randomUUID(), courseCode: code, academicYear, term }).onConflictDoNothing();
+  if (!pendingVersionId) await db.insert(teachingKits).values({ id: crypto.randomUUID(), courseCode: code, academicYear, term }).onConflictDoNothing();
   const [kit] = await db.select({ id: teachingKits.id, currentVersionId: teachingKits.currentVersionId }).from(teachingKits).where(kitTerm).limit(1);
+  if (!kit) return ALREADY_REVIEWED;
   const [existing] = await db.select({ id: kitVersions.id }).from(kitVersions)
     .where(and(eq(kitVersions.kitId, kit.id), eq(kitVersions.authorUserId, actor.user.id), eq(kitVersions.status, "pending"))).limit(1);
+
+  if (pendingVersionId && existing?.id !== pendingVersionId) return ALREADY_REVIEWED;
 
   let base = kit.currentVersionId;
   if (!existing && baseVersionId !== undefined) {
