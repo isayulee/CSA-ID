@@ -6,7 +6,8 @@ import { evaluationFormUrl, isCsaEvaluationForm } from "@/lib/evaluation-form";
 import { adminAuditLog, draftSocialLinks, profiles, publishedProfiles, publishedSocialLinks, sessions, users, type AdminAuditAction, type AdminAuditTarget, type Profile } from "@/lib/db/schema";
 
 /**
- * Every Profile status change: publish, unpublish, suspend and deleting a User.
+ * Every Profile status change: publish, unpublish, suspend, lifting a suspension
+ * and deleting a User.
  * It is the only writer of `profiles.status` and the Published Profile tables,
  * so the Administrator's image removal clears its keys here too. Each change is
  * one D1 batch, which D1 applies as one transaction.
@@ -19,8 +20,8 @@ type PublishResult = { ok: true; slug: string } | { ok: false; status: 400 | 403
 
 const unixNow = () => Math.floor(Date.now() / 1000);
 
-// A Suspended Profile never comes back: publish and suspend guard their writes
-// with these two conditions, and unpublish only moves a `published` Profile.
+// Only an Administrator's lift brings a Suspended Profile back: publish and suspend
+// guard their writes with these two conditions, and unpublish only moves a `published` Profile.
 const isSuspended = (profileId: string) => and(eq(profiles.id, profileId), eq(profiles.status, "suspended"));
 const notSuspended = (profileId: string) => and(eq(profiles.id, profileId), ne(profiles.status, "suspended"));
 
@@ -99,6 +100,29 @@ export async function suspend(db: Db, profileId: string, audit: AuditNote) {
     }).from(profiles).where(notSuspended(profileId))),
     ...snapshotDeleteStatements(db, profileId),
     db.update(profiles).set({ status: "suspended", updatedAt: unixNow() }).where(notSuspended(profileId)),
+  ]);
+  return entry.meta.changes > 0;
+}
+
+/**
+ * Lifts a suspension: the Profile goes back to `draft` and its owner publishes
+ * again. Writes the audit entry in the same batch, and only while the Profile is
+ * still suspended, so a racing second lift writes nothing. Returns false, writing
+ * nothing, when the Profile is not suspended.
+ */
+export async function unsuspend(db: Db, profileId: string, audit: AuditNote) {
+  const [entry] = await db.batch([
+    db.insert(adminAuditLog).select(db.select({
+      id: sql<string>`${crypto.randomUUID()}`.as("id"),
+      actorGoogleSub: sql<string>`${audit.actorGoogleSub}`.as("actor_google_sub"),
+      action: sql<AdminAuditAction>`'unsuspend'`.as("action"),
+      targetType: sql<AdminAuditTarget>`'profile'`.as("target_type"),
+      targetId: profiles.id,
+      targetLabel: sql<string>`coalesce(${profiles.slug}, '')`.as("target_label"),
+      reason: sql<string>`${audit.reason}`.as("reason"),
+      createdAt: sql<number>`unixepoch()`.as("created_at"),
+    }).from(profiles).where(isSuspended(profileId))),
+    db.update(profiles).set({ status: "draft", updatedAt: unixNow() }).where(isSuspended(profileId)),
   ]);
   return entry.meta.changes > 0;
 }

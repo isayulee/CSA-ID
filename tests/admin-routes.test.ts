@@ -62,6 +62,7 @@ describe("publish after a suspension", () => {
 const suspend = await import("@/app/api/admin/suspend/route");
 const removeImages = await import("@/app/api/admin/remove-images/route");
 const closeReport = await import("@/app/api/admin/reports/close/route");
+const unsuspend = await import("@/app/api/admin/unsuspend/route");
 
 describe("administrator routes", () => {
   it("reject a request without a same-origin Origin header", async () => {
@@ -145,5 +146,29 @@ describe("closing an Abuse Report", () => {
     expect(await response.json()).toEqual({ ok: true, slug: null });
     expect(state.purged).toEqual([]);
     expect((await close({ reportId: "r-kim", outcome: "dismissed", reason: "Again" })).status).toBe(409);
+  });
+});
+
+describe("lifting a suspension", () => {
+  it("gives a signed-in User who is not an Administrator a 403, even the Profile's owner, and keeps the suspension", async () => {
+    const owner = await seedUserWithProfile("liv", "suspended");
+    state.current = owner;
+    const response = await unsuspend.POST(post("/api/admin/unsuspend", { profileId: "liv", reason: "Let me back" }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Forbidden" });
+    expect((await unsuspend.POST(post("/api/admin/unsuspend", { profileId: "liv", reason: "x" }, {}))).status).toBe(403);
+    const [row] = await t.db.select().from(profiles).where(eq(profiles.id, "liv"));
+    expect(row.status).toBe("suspended");
+  });
+
+  it("lets an Administrator lift it, back to draft, and only once", async () => {
+    const [admin] = await t.db.select().from(users).where(eq(users.id, "u-admin"));
+    state.current = { user: admin, profile: null };
+    const response = await unsuspend.POST(post("/api/admin/unsuspend", { profileId: "liv", reason: "Owner proved identity" }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, slug: "liv" });
+    const [row] = await t.db.select().from(profiles).where(eq(profiles.id, "liv"));
+    expect(row.status).toBe("draft");
+    expect((await unsuspend.POST(post("/api/admin/unsuspend", { profileId: "liv", reason: "Again" }))).status).toBe(409);
   });
 });

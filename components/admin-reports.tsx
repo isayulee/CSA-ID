@@ -9,10 +9,11 @@ const REASON_LABELS: Record<string, string> = {
   "prohibited-content": "Prohibited content",
 };
 
-type Action = "suspend" | "remove-images" | "resolved" | "dismissed";
+type Action = "suspend" | "unsuspend" | "remove-images" | "resolved" | "dismissed";
 
 const ACTIONS: Record<Action, { path: string; pending: string; done: string }> = {
   "suspend": { path: "suspend", pending: "Suspending…", done: "Profile suspended" },
+  "unsuspend": { path: "unsuspend", pending: "Lifting…", done: "Suspension lifted. The Profile is a draft again" },
   "remove-images": { path: "remove-images", pending: "Removing images…", done: "Images removed" },
   "resolved": { path: "reports/close", pending: "Resolving…", done: "Report resolved" },
   "dismissed": { path: "reports/close", pending: "Dismissing…", done: "Report dismissed" },
@@ -46,6 +47,7 @@ function ReportRow({ report }: { report: OpenReport }) {
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) return setNotice(result.error || "That didn't work. Try again");
       if (action === "suspend") setStatus("suspended");
+      if (action === "unsuspend") setStatus("draft");
       if (closing) setClosed(true);
       setNotice(done);
       setReason("");
@@ -76,7 +78,9 @@ function ReportRow({ report }: { report: OpenReport }) {
         </label>
         <div className="buttonRow">
           {report.profileId && <>
-            <button className="button buttonSmall" type="button" disabled={!canAct || status === "suspended"} aria-label={`Suspend Profile for ${who}`} onClick={() => run("suspend")}>{activeAction === "suspend" ? ACTIONS.suspend.pending : "Suspend Profile"}</button>
+            {status === "suspended"
+              ? <button className="button buttonSmall" type="button" disabled={!canAct} aria-label={`Lift suspension for ${who}`} onClick={() => run("unsuspend")}>{activeAction === "unsuspend" ? ACTIONS.unsuspend.pending : "Lift suspension"}</button>
+              : <button className="button buttonSmall" type="button" disabled={!canAct} aria-label={`Suspend Profile for ${who}`} onClick={() => run("suspend")}>{activeAction === "suspend" ? ACTIONS.suspend.pending : "Suspend Profile"}</button>}
             <button className="buttonSecondary buttonSmall" type="button" disabled={!canAct} aria-label={`Remove images for ${who}`} onClick={() => run("remove-images")}>{activeAction === "remove-images" ? ACTIONS["remove-images"].pending : "Remove images"}</button>
           </>}
           <button className="buttonSecondary buttonSmall" type="button" disabled={!canAct} aria-label={`Resolve report about ${who}`} onClick={() => run("resolved")}>{activeAction === "resolved" ? ACTIONS.resolved.pending : "Resolve"}</button>

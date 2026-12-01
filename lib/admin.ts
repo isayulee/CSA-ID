@@ -100,6 +100,18 @@ export async function suspendProfile(deps: AdminDeps, actor: Actor, raw: unknown
   return { status: 200, body: { ok: true, slug: target.slug } };
 }
 
+/** Lifts a Profile's suspension through the Profile lifecycle module; the Profile goes back to `draft`. */
+export async function liftSuspension(deps: AdminDeps, actor: Actor, raw: unknown): Promise<AdminResult> {
+  if (!isAdministrator(actor, deps.adminSubs)) return fail(403, "Forbidden");
+  const parsed = adminActionInput.safeParse(raw);
+  if (!parsed.success) return fail(400, "Give a reason of 1 to 1000 characters");
+  const target = await loadTarget(deps.db, parsed.data.profileId);
+  if (!target) return fail(404, "Profile not found");
+  const lifted = await lifecycle.unsuspend(deps.db, target.id, { actorGoogleSub: actor.googleSub, reason: parsed.data.reason });
+  if (!lifted) return fail(409, "This Profile is not suspended");
+  return { status: 200, body: { ok: true, slug: target.slug } };
+}
+
 const closeReportInput = z.object({
   reportId: z.string().min(1).max(64),
   outcome: z.enum(["resolved", "dismissed"]),
