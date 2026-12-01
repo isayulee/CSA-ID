@@ -296,3 +296,55 @@
     gap: 2px;
   }
 }
+.editors {
+  display: grid;
+  gap: 14px;
+}
+.editor {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.editor h3 {
+  margin: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 12px;
+}
+.fields label, .noteField {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.fields :is(select, input), .noteField textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.noteField textarea {
+  padding: 10px;
+  resize: vertical;
+}
+.action .unavailable:disabled {
+  cursor: not-allowed;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

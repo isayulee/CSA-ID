@@ -4,6 +4,8 @@ import type { advisingRequests } from "@/lib/db/schema";
 import type { MatchingSuggestions, SchedulerData, SchedulerFilters } from "@/lib/portal/scheduler";
 import { statuses, weekdays } from "./model";
 import { AssignAction, OpenedRequestHeading, SchedulerAction } from "./scheduler-action";
+import { RequestEditor } from "./scheduler-editor";
+import { scheduledDate, scheduledTime } from "@/lib/portal/teams-chat-link";
 import styles from "./scheduler.module.css";
 
 const manilaDate = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" });
@@ -141,7 +143,7 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
         <div><dt>Days the Advisee can meet</dt><dd>{request.availableDayText}</dd></div>
         <div><dt>Times the Advisee can meet</dt><dd>{request.availableTimeText}{request.timesUnclear && " (times unclear)"}</dd></div>
       </>}
-      {request.access === "full" && request.scheduledOn && <div><dt>Scheduled</dt><dd>{request.scheduledOn}{request.scheduledStart && ` · ${request.scheduledStart}`}</dd></div>}
+      {request.access === "full" && request.scheduledOn && <div><dt>Scheduled</dt><dd>{scheduledDate(request.scheduledOn)}{request.scheduledStart && ` · ${scheduledTime(request.scheduledStart)}`}</dd></div>}
     </dl>
     {request.access === "claimed" && <p className={styles.note}>Only the Peer Adviser who claimed this request sees the Advisee&apos;s details.</p>}
     {request.access !== "claimed" && request.slots.length > 0 && <div>
@@ -167,6 +169,7 @@ function OpenRequest({ request, data, campusNames }: { request: OpenedAdvisingRe
         </li>)}</ul> : <p className={styles.note}>No notes yet.</p>}
       </div>
     </>}
+    {request.access === "full" && <RequestEditor key={request.id} request={request} viewerId={viewer.userId} />}
     {request.access === "open" && viewer.isPeerAdviser && <SchedulerAction action="claim" requestId={request.id} />}
     {viewer.isAdministrator && (request.status === "pending" || request.status === "rescheduled") &&
       <AssignAction requestId={request.id} assignees={data.assignees} claimantName={request.claimant ? claimantLabel(request, viewer.userId) : null} />}

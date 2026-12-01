@@ -10,7 +10,7 @@ import styles from "./scheduler.module.css";
  * the message with the control, so the person reloads when they've read it. The reload clears the message
  * in the same transition, so the control comes back with the fresh data if the request still offers it.
  */
-function useSchedulerPost(path: string) {
+export function useSchedulerPost(path: string) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -42,10 +42,11 @@ function useSchedulerPost(path: string) {
     }
     return false;
   }
-  return { send, reload, error, stale, refreshing, busy: sending || refreshing };
+  return { send, reload, error, setError, stale, refreshing, busy: sending || refreshing };
 }
 
-function StaleNotice({ error, reload, refreshing }: { error: string | null; reload: () => void; refreshing: boolean }) {
+/** The message and Reload button shown in place of a control once the request changed under it. */
+export function StaleNotice({ error, reload, refreshing }: { error: string | null; reload: () => void; refreshing: boolean }) {
   return <div className={styles.action}>
     <p className={styles.actionError} role="alert">{error}</p>
     <button type="button" className="buttonSecondary" onClick={reload} disabled={refreshing}>{refreshing ? "Reloading…" : "Reload this request"}</button>
