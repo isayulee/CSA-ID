@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
-import { closeReport, listOpenReports, removeProfileImages, suspendProfile } from "@/lib/admin";
+import { closeReport, liftSuspension, listOpenReports, removeProfileImages, suspendProfile } from "@/lib/admin";
 import { loadPublishedProfile } from "@/lib/public/published-profile";
 import { abuseReports, adminAuditLog, profiles, publishedProfiles, reservedSlugs, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
@@ -119,6 +119,45 @@ describe("suspendProfile", () => {
     expect((await suspendProfile(deps(), ADMIN, { profileId: "cyd", reason: "Spam" })).status).toBe(200);
     expect((await suspendProfile(deps(), ADMIN, { profileId: "cyd", reason: "Spam again" })).status).toBe(409);
     expect(await auditFor("cyd")).toHaveLength(1);
+  });
+});
+
+describe("liftSuspension", () => {
+  it("puts a Suspended Profile back to draft, keeps it off its public page, and audits the reason", async () => {
+    await seedPublished("lia");
+    await suspendProfile(deps(), ADMIN, { profileId: "lia", reason: "Impersonation" });
+    expect(await liftSuspension(deps(), ADMIN, { profileId: "lia", reason: "  Owner proved identity  " })).toEqual({ status: 200, body: { ok: true, slug: "lia" } });
+    const [row] = await t.db.select().from(profiles).where(eq(profiles.id, "lia"));
+    expect(row.status).toBe("draft");
+    expect(await loadPublishedProfile(t.db, "lia")).toBeNull();
+    expect((await auditFor("lia")).map((entry) => [entry.action, entry.reason, entry.targetLabel])).toEqual(expect.arrayContaining([
+      ["suspend", "Impersonation", "lia"],
+      ["unsuspend", "Owner proved identity", "lia"],
+    ]));
+  });
+
+  it("changes only a Suspended Profile, and records one lift when two Administrators lift at the same moment", async () => {
+    await seedPublished("max");
+    expect(await liftSuspension(deps(), ADMIN, { profileId: "max", reason: "Not suspended" })).toEqual({ status: 409, body: { error: "This Profile is not suspended" } });
+    const [published] = await t.db.select().from(profiles).where(eq(profiles.id, "max"));
+    expect(published.status).toBe("published");
+    await suspendProfile(deps(), ADMIN, { profileId: "max", reason: "Spam" });
+    const results = await Promise.all([
+      liftSuspension(deps(), ADMIN, { profileId: "max", reason: "First" }),
+      liftSuspension(deps(), ADMIN, { profileId: "max", reason: "Second" }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    expect((await auditFor("max")).filter((entry) => entry.action === "unsuspend")).toHaveLength(1);
+  });
+
+  it("requires a reason and an existing Profile, and refuses a User who is not an Administrator", async () => {
+    await seedPublished("ned");
+    await suspendProfile(deps(), ADMIN, { profileId: "ned", reason: "Spam" });
+    expect((await liftSuspension(deps(), ADMIN, { profileId: "ned", reason: " " })).status).toBe(400);
+    expect((await liftSuspension(deps(), ADMIN, { profileId: "nobody", reason: "Why" })).status).toBe(404);
+    expect((await liftSuspension(deps(), { id: "u-ned", googleSub: "sub-ned" }, { profileId: "ned", reason: "Mine" })).status).toBe(403);
+    const [row] = await t.db.select().from(profiles).where(eq(profiles.id, "ned"));
+    expect(row.status).toBe("suspended");
   });
 });
 
