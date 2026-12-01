@@ -1,10 +1,11 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { z } from "zod";
 import * as schema from "@/lib/db/schema";
 import { removeImages } from "@/lib/images/profile-images";
 import * as lifecycle from "@/lib/profile-lifecycle";
+import { auditColumns } from "@/lib/portal/audit";
 
 type Db = DrizzleD1Database<typeof schema>;
 
@@ -97,4 +98,39 @@ export async function suspendProfile(deps: AdminDeps, actor: Actor, raw: unknown
   const suspended = await lifecycle.suspend(db, target.id, { actorGoogleSub: actor.googleSub, reason: parsed.data.reason });
   if (!suspended) return fail(409, "This Profile is already suspended");
   return { status: 200, body: { ok: true, slug: target.slug } };
+}
+
+const closeReportInput = z.object({
+  reportId: z.string().min(1).max(64),
+  outcome: z.enum(["resolved", "dismissed"]),
+  reason: z.string().trim().min(1).max(1000),
+});
+
+const CLOSE_ACTION = { resolved: "resolve_report", dismissed: "dismiss_report" } as const;
+
+/**
+ * Closes an open Abuse Report: `resolved` when action was taken, `dismissed`
+ * when nothing was wrong. The audit entry is written first and only while the
+ * report is still open, so when two Administrators close it at once the second
+ * writes nothing and gets a 409.
+ */
+export async function closeReport(deps: AdminDeps, actor: Actor, raw: unknown): Promise<AdminResult> {
+  if (!isAdministrator(actor, deps.adminSubs)) return fail(403, "Forbidden");
+  const parsed = closeReportInput.safeParse(raw);
+  if (!parsed.success) return fail(400, "Give a reason of 1 to 1000 characters");
+  const { reportId, outcome, reason } = parsed.data;
+  const { db } = deps;
+  const { abuseReports, adminAuditLog } = schema;
+  const [report] = await db.select({ id: abuseReports.id }).from(abuseReports).where(eq(abuseReports.id, reportId)).limit(1);
+  if (!report) return fail(404, "Abuse Report not found");
+  const isOpen = and(eq(abuseReports.id, reportId), eq(abuseReports.status, "open"));
+  const [entry] = await db.batch([
+    db.insert(adminAuditLog).select(db.select({
+      ...auditColumns({ actorGoogleSub: actor.googleSub, action: CLOSE_ACTION[outcome], targetType: "abuse_report", targetId: reportId, targetLabel: "", reason }),
+      targetLabel: sql<string>`substr(coalesce(${abuseReports.slug}, ''), 1, 128)`.as("target_label"),
+    }).from(abuseReports).where(isOpen)),
+    db.update(abuseReports).set({ status: outcome }).where(isOpen),
+  ]);
+  if (entry.meta.changes === 0) return fail(409, "This Abuse Report is already closed");
+  return { status: 200, body: { ok: true, slug: null } };
 }
