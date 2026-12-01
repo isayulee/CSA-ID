@@ -12,6 +12,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 This app gives each Mapúa CSA Peer Adviser a Published Profile at `/id/<slug>`, opened from an NFC Card, and a private Portal for Teaching Kits and Advising Requests. The repository owner reviews every pull request and merges only work that follows this file. [CONTRIBUTING.md](CONTRIBUTING.md) holds the human procedures (setup, tickets, branches, pull requests); this file holds the rules.
 
+## Frontend work and previews
+
+- Use the implemented **Adviser Desk** frontend for every Portal UI ticket and preview. The live shell is `components/portal/portal-shell.tsx`, backed by `components/portal/adviser-desk-chrome.tsx` and `components/portal/adviser-desk.module.css`. Commit `de66e55` introduced this wiring. Use the latest verified implementation, including subsequent fixes.
+- Check the branch base and the actual route before editing. Run `git log -1 --oneline` and `git grep -n -e adviser-desk-chrome -e 'aria-label="Adviser Desk"' HEAD -- components/portal/portal-shell.tsx`. Expect both matches in the committed shell. Then trace the ticket route to confirm it mounts that shell. A branch name, a stylesheet, or a prototype route alone does not establish that the implemented frontend is present.
+- If the prescribed base is missing or still serves an older frontend, identify the verified Adviser Desk branch and integrate it into the ticket work first. If the verified source is unavailable, report the missing branch or commit before making UI changes. Do not substitute the legacy Portal or a prototype.
+- Start the preview from the verified ticket checkout. After local demo sign-in, open the actual route named in the ticket, such as `/portal/tasks`, `/portal/scheduler`, `/portal/me`, `/portal/kits`, or `/dashboard` for Profile. Confirm that `nav[aria-label="Adviser Desk"]` is visible and exercise the requested behavior before sharing the URL. Record the checkout commit and tested route with the preview.
+
 ## Before you write code
 
 - Read the ticket in full: `gh issue view <n> --repo ymsrubio/CSA-ID --comments`. Do only what its **Done when** asks; list anything else you notice as a follow-up in the pull request.

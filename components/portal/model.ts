@@ -1,5 +1,6 @@
 export const campuses = ["Intramuros", "Makati"];
-export const courses = [
+export type Course = { code: string; title: string };
+export const courses: Course[] = [
   { code: "CS210", title: "Data Structures" },
   { code: "PHYS141", title: "Classical Mechanics" },
   { code: "CHEM241", title: "Organic Chemistry" },
@@ -14,7 +15,7 @@ export const statuses = {
   no_peer_adviser_available: "No Peer Adviser Available",
   no_response_from_advisee: "No Response from Advisee",
 } as const;
-export type RequestStatus = keyof typeof statuses;
+type RequestStatus = keyof typeof statuses;
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const hours = Array.from({ length: 9 }, (_, i) => i + 8);
 
@@ -27,10 +28,10 @@ export type AdvisingRequest = {
 };
 export type Kit = { id: string; course: string; year: number; term: number; title: string; body: string; link: string; pdf: string; revision?: string };
 export type KitDraft = Kit & { author: string; base: string; state: "pending" | "approved" | "rejected"; note: string };
-export type PreviewState = { advisers: Adviser[]; requests: AdvisingRequest[]; kits: Kit[]; drafts: KitDraft[] };
+export type PreviewState = { addedCourses?: Course[]; advisers: Adviser[]; requests: AdvisingRequest[]; kits: Kit[]; drafts: KitDraft[] };
 export const peerId = "alex";
 export const candidates = [{ id: "sam", name: "Sam Rivera" }, { id: "mika", name: "Mika Tan" }];
-export const sampleDay = "2026-11-25";
+const sampleDay = "2026-11-25";
 
 const seed: PreviewState = {
   advisers: [
@@ -96,14 +97,4 @@ export function updatePreview(update: (state: PreviewState) => PreviewState) {
 
 export function academicTerm(year: number, term: number) {
   return `Term ${term} · AY ${year}–${year + 1}`;
-}
-export function matching(request: AdvisingRequest, state: PreviewState) {
-  if (!request.slots.length) return [];
-  return state.advisers.filter((adviser) => adviser.campus === request.campus && adviser.courses.includes(request.course))
-    .map((adviser) => ({
-      adviser,
-      overlap: request.slots.filter((slot) => adviser.slots.includes(slot)).length,
-      open: state.requests.filter((item) => item.claimant === adviser.id && ["pending", "rescheduled"].includes(item.status)).length,
-    }))
-    .sort((a, b) => b.overlap - a.overlap || a.open - b.open);
 }

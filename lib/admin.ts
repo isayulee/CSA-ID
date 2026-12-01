@@ -28,7 +28,7 @@ export function isAdministrator(actor: Pick<schema.User, "googleSub"> | null | u
   return adminSubs.split(",").map((sub) => sub.trim()).filter(Boolean).includes(actor.googleSub);
 }
 
-export const adminActionInput = z.object({
+const adminActionInput = z.object({
   profileId: z.string().min(1).max(64),
   reason: z.string().trim().min(1).max(1000),
 });
@@ -62,7 +62,7 @@ export async function listOpenReports(deps: AdminDeps, actor: Actor): Promise<Ad
     details: abuseReports.details,
     createdAt: abuseReports.createdAt,
     profileId: abuseReports.profileId,
-    slug: profiles.slug,
+    slug: abuseReports.slug,
     displayName: profiles.displayName,
     profileStatus: profiles.status,
   }).from(abuseReports).leftJoin(profiles, eq(profiles.id, abuseReports.profileId))

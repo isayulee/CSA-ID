@@ -1,0 +1,202 @@
+.tasks {
+  display: grid;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+.heading, .projects, .projectList {
+  display: grid;
+  gap: 12px;
+}
+.projectsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tasks .projectsHeader button { min-width: 72px; }
+.tasks .projectsHeader button[aria-expanded="true"] { border-color: var(--crimson); }
+.headingMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+.headingMeta p { color: var(--secondary); }
+.heading p, .tasks ul {
+  margin: 0;
+}
+.tasks ul {
+  list-style: none;
+  padding: 0;
+}
+.tasks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  color: var(--deep);
+}
+.column {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 16px;
+}
+.project {
+  display: grid;
+  min-width: 0;
+  padding: 10px 12px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.project h3 { padding-inline: 8px; }
+.project > p { padding: 10px 8px; color: var(--secondary); }
+.boardList, .boardRow { display: grid; }
+.boardRow + .boardRow { border-top: 1px solid var(--rule); }
+.boardRow .controls { margin: 0 8px 8px; }
+.tasks .boardRow > a {
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 650;
+}
+.boardRow > a:hover { background: var(--tint); }
+.projectEditor {
+  border-top: 1px solid var(--rule);
+  padding: 12px 8px 8px;
+}
+.projectEditor .nameForm { max-width: 420px; }
+.projectFeedback { margin-top: 8px; color: var(--secondary); }
+.boardRow .projectFeedback { margin: 0 8px 8px; }
+.projectFeedback [role="alert"] { color: var(--crimson); }
+
+.boardControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.boardControls .nameForm { flex: 1 1 235px; }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.column {
+  display: grid;
+  gap: 8px;
+  background: var(--tint);
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+.column[data-drop-target] {
+  background: color-mix(in srgb, var(--tint) 91%, var(--crimson));
+  border-color: var(--crimson);
+}
+.column ul {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.column > p, .project > p {
+  margin: 0;
+  color: var(--secondary);
+}
+.task {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+  transition: opacity 140ms ease-out;
+}
+.task[data-dragging] { opacity: .58; }
+.task[data-mine] {
+  border-color: var(--crimson);
+}
+.assignment {
+  font-size: .8125rem;
+  color: var(--deep);
+}
+.description {
+  margin: 0;
+  white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.controls, .nameForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.controls { margin-block: 8px; }
+.nameForm > label { flex: 1 1 8rem; }
+
+.nameForm > label, .taskFields > label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.tasks :is(input:not([type="checkbox"]), textarea, button) {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface, var(--panel));
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  padding: 8px 12px;
+  max-width: 100%;
+  min-height: 42px;
+}
+.tasks :is(input:not([type="checkbox"]), textarea) { width: 100%; min-width: 0; font-weight: 400; }
+.tasks textarea { resize: vertical; }
+.tasks button { font-weight: 600; }
+.tasks button.quiet { background: transparent; }
+.tasks button:enabled:hover { background: var(--tint); }
+.tasks button.primary {
+  color: #fff8f2;
+  background: var(--button, var(--crimson));
+  border-color: transparent;
+}
+.tasks button.primary:enabled:hover { background: color-mix(in srgb, var(--button, var(--crimson)) 87%, black); }
+
+.tasks button:enabled, .taskForm summary { cursor: pointer; }
+.tasks button:disabled { opacity: .55; }
+.taskForm summary { width: fit-content; padding-block: 5px; font-weight: 600; }
+.taskForm[open] > summary { margin-bottom: 8px; }
+.taskFields {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.assignees { min-width: 0; margin: 0; padding: 0; border: 0; }
+.assignees legend { margin-bottom: 5px; padding: 0; font-size: .875rem; font-weight: 650; }
+.assigneeList {
+  max-height: 144px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+.assigneeList label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.assigneeList input { flex: none; margin: 0; }
+.task[draggable="true"] > h3 { cursor: grab; }

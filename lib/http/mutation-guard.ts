@@ -1,7 +1,13 @@
-export const DEFAULT_MAX_BODY_BYTES = 16 * 1024;
+const DEFAULT_MAX_BODY_BYTES = 16 * 1024;
 
 type Failure = { ok: false; response: Response };
 type Success<A> = { ok: true; account: A; body: unknown };
+export type GuardOptions<A = never> = {
+  maxBytes?: number;
+  body?: boolean;
+  /** A signed-in account that fails this check gets a 403 before its body is read. */
+  authorize?: (account: A) => boolean;
+};
 
 function fail(error: string, status: number): Failure {
   return { ok: false, response: Response.json({ error }, { status }) };
@@ -12,7 +18,8 @@ function sameOrigin(request: Request) {
   return origin !== null && origin === new URL(request.url).origin;
 }
 
-async function readCapped(request: Request, maxBytes: number) {
+/** The body as text, or null once it passes `maxBytes`; the declared length is checked before anything is read. */
+export async function readCapped(request: Request, maxBytes: number) {
   const declared = request.headers.get("content-length");
   if (declared !== null && Number(declared) > maxBytes) return null;
   if (!request.body) return "";
@@ -40,17 +47,18 @@ async function readCapped(request: Request, maxBytes: number) {
 
 /**
  * Runs the checks every mutation endpoint needs, in this order: origin,
- * session, body size, then JSON parse. Nothing is parsed until the first
- * three pass.
+ * session, authorization, body size, then JSON parse. Nothing is parsed
+ * until the others pass.
  */
 export async function guardMutation<A>(
   request: Request,
   getAccount: () => Promise<A | null>,
-  options: { maxBytes?: number; body?: boolean } = {},
+  options: GuardOptions<A> = {},
 ): Promise<Success<A> | Failure> {
   if (!sameOrigin(request)) return fail("Invalid origin", 403);
   const account = await getAccount();
   if (!account) return fail("Unauthorized", 401);
+  if (options.authorize && !options.authorize(account)) return fail("Forbidden", 403);
   if (options.body === false) return { ok: true, account, body: null };
   const text = await readCapped(request, options.maxBytes ?? DEFAULT_MAX_BODY_BYTES);
   if (text === null) return fail("Request is too large", 413);

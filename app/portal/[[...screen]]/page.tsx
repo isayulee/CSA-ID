@@ -1,42 +1,69 @@
+import { PortalOverview } from "@/components/portal/portal-overview";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
+import { getDb } from "@/lib/db";
+import { requirePeerAdviserPage } from "@/lib/portal/access";
+import { listProjects, loadBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
 import { notFound } from "next/navigation";
-import { AdviserDeskPrototype } from "@/components/portal/adviser-desk-prototype";
-import { PortalPreview } from "@/components/portal/portal-preview";
+import { AdviserDesk } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
 
-type PortalSearch = Promise<{ request?: string | string[]; variant?: string | string[] }>;
+export const metadata = { title: "Adviser Desk", robots: { index: false, follow: false } };
 
-export async function generateMetadata({ searchParams }: { searchParams: PortalSearch }) {
-  const { variant } = await searchParams;
-  return {
-    title: variant === "desk" || variant === "ledger" ? "Adviser Desk prototype" : "Peer Adviser Portal preview",
-    robots: { index: false, follow: false },
-  };
-}
+type PortalPageProps = {
+  params: Promise<{ screen?: string[] }>;
+  searchParams: Promise<{ request?: string | string[]; view?: string | string[]; task?: string | string[]; role?: string | string[] }>;
+};
 
-export default async function PortalPage({ params, searchParams }: { params: Promise<{ screen?: string[] }>; searchParams: PortalSearch }) {
-  if (process.env.NODE_ENV !== "development") notFound();
+export default async function PortalPage({ params, searchParams }: PortalPageProps) {
   const { screen = [] } = await params;
-  const [area, kitId, action] = screen;
-  const { request, variant } = await searchParams;
-  if (variant === "desk" || variant === "ledger") {
-    const requestId = typeof request === "string" ? request : undefined;
-    if (!area) return <AdviserDeskPrototype area="home" variant={variant} />;
-    if (area === "kits" && screen.length <= 2) return <AdviserDeskPrototype area={area} kitId={kitId} variant={variant} />;
-    if (screen.length === 1 && area === "profile") {
-      const profileEditor = await readCurrentProfileEditor();
-      return <AdviserDeskPrototype area={area} variant={variant} profileEditor={profileEditor} />;
+  const [area, itemId, action] = screen;
+  if (!area) {
+    const actor = await requirePeerAdviserPage();
+    return <PortalShell area="home" preview={false} showTasks>
+      <PortalOverview db={getDb()} actor={actor} />
+    </PortalShell>;
+  }
+  if (area === "tasks" && screen.length <= 2) {
+    const actor = await requirePeerAdviserPage();
+    const db = getDb();
+
+    if (!itemId) {
+      return <PortalShell area="tasks" preview={false} showTasks>
+        <TasksProjects projects={await listProjects(db, actor)} />
+      </PortalShell>;
     }
-    if (screen.length === 1 && (area === "scheduler" || area === "directory" || area === "me")) {
-      return <AdviserDeskPrototype area={area} requestId={requestId} variant={variant} />;
-    }
-    notFound();
+
+    const board = await loadBoard(db, actor, itemId);
+    if (!board) notFound();
+    const assignees = board.project.manage && !board.board.archived && !board.project.archived
+      ? await taskAssigneeOptions(db, board.project.id) : [];
+    return <PortalShell area="tasks" preview={false} showTasks>
+      <TasksBoard data={board} viewerId={actor.user.id} assignees={assignees} />
+    </PortalShell>;
   }
-  if (!area) return <PortalPreview area="home" />;
-  if (area === "kits" && screen.length <= 3 && (!action || action === "edit" && kitId !== "new")) {
-    return <PortalPreview area="kits" kitId={kitId} edit={action === "edit" || kitId === "new"} />;
+
+  if (process.env.NODE_ENV !== "development") notFound();
+  if (area === "preview" && screen.length === 1) return <AdviserDesk area="home" />;
+  if (area === "kits" && screen.length === 3 && action === "edit" && itemId !== "new") {
+    return <AdviserDesk area="kits" kitId={itemId} editKit />;
   }
-  if (screen.length === 1 && (area === "scheduler" || area === "directory" || area === "me")) {
-    return <PortalPreview area={area} requestId={typeof request === "string" ? request : undefined} />;
+  if (area === "tasks-preview" && screen.length <= 2) {
+    if (itemId && !["peer-advisers", "officers", "student-assistants"].includes(itemId)) notFound();
+    const { view, task, role } = await searchParams;
+    return <AdviserDesk area="tasks" tasksPrototype={{
+      boardId: itemId,
+      view: view === "focus" ? "focus" : "board",
+      taskId: typeof task === "string" ? task : undefined,
+      role: role === "assistant" || role === "administrator" ? role : "peer",
+    }} />;
   }
+  if (screen.length !== 1) notFound();
+  if (area === "profile") return <AdviserDesk area="profile" profileEditor={await readCurrentProfileEditor()} />;
+  if (area === "scheduler") {
+    const { request } = await searchParams;
+    return <AdviserDesk area="scheduler" requestId={typeof request === "string" ? request : undefined} />;
+  }
+  if (area === "directory" || area === "me") return <AdviserDesk area={area} />;
   notFound();
 }

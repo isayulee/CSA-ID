@@ -4,6 +4,7 @@ import { getCurrentAccount } from "@/lib/auth/current-user";
 import { isAdministrator } from "@/lib/admin";
 import { getBindings } from "@/lib/cloudflare";
 import { getDb } from "@/lib/db";
+import { appearanceOf } from "@/lib/profile-appearance";
 import { readProfileEditor } from "@/lib/profile-data";
 
 export async function readCurrentProfileEditor() {
@@ -22,7 +23,7 @@ export async function readCurrentProfileEditor() {
 
   return {
     user: { name: user.name, email: user.email },
-    profile: editor.profile,
+    profile: { ...editor.profile, appearance: appearanceOf(editor.profile) },
     links: editor.links.map(({ service, url }) => ({ service, url })),
     hasUnpublishedChanges: editor.hasUnpublishedChanges,
     canReviewReports: isAdministrator(user, ADMIN_GOOGLE_SUBS),
