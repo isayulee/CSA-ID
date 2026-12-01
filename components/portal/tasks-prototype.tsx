@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type DragEvent } from "react";
 import styles from "./tasks-prototype.module.css";
 
-const columns = ["Ready", "In Progress", "Done"] as const;
-type Column = (typeof columns)[number];
+const defaultColumns = ["Ready", "In Progress", "Done"];
 const projects = [
   { id: "peer-advisers", name: "Peer Advisers", board: "Tutoring operations" },
   { id: "officers", name: "Officers", board: "Term planning" },
@@ -17,7 +16,7 @@ const projects = [
 type Task = {
   id: string;
   project: (typeof projects)[number]["id"];
-  column: Column;
+  column: string;
   title: string;
   description: string;
   assignees: readonly string[];
@@ -35,6 +34,9 @@ const seed: Task[] = [
 ];
 
 let tasks = seed;
+type BoardColumns = Partial<Record<Task["project"], string[]>>;
+const initialColumns: BoardColumns = {};
+let boardColumns = initialColumns;
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -42,8 +44,10 @@ function subscribe(listener: () => void) {
 }
 const getTasks = () => tasks;
 const getSeed = () => seed;
+const getBoardColumns = () => boardColumns;
+const getInitialColumns = () => initialColumns;
 
-function moveSampleTask(task: Task, column: Column) {
+function moveSampleTask(task: Task, column: string) {
   tasks = [...tasks.filter(({ id }) => id !== task.id), { ...task, column }];
   listeners.forEach((listener) => listener());
 }
@@ -69,22 +73,26 @@ function allowedProject(project: Task["project"], role: Role) {
 export function TasksPrototype({ boardId, view, taskId, role }: { boardId?: string; view: View; taskId?: string; role: Role }) {
   const router = useRouter();
   const allTasks = useSyncExternalStore(subscribe, getTasks, getSeed);
+  const customColumns = useSyncExternalStore(subscribe, getBoardColumns, getInitialColumns);
   const [inspectedTask, setInspectedTask] = useState(taskId);
-  const [activeColumn, setActiveColumn] = useState<Column>("Ready");
+  const [activeColumn, setActiveColumn] = useState("Ready");
+  const [addingColumn, setAddingColumn] = useState(false);
   const [notice, setNotice] = useState("");
   const board = projects.find(({ id }) => id === boardId);
+  const columns = (board && customColumns[board.id]) || defaultColumns;
+  const canAddColumn = role !== "peer";
   const visibleProjects = projects.filter((project) => allowedProject(project.id, role));
   const boardTasks = board && allowedProject(board.id, role) ? allTasks.filter(({ project }) => project === board.id) : [];
   const selected = boardTasks.find(({ id }) => id === inspectedTask);
   const canMove = (task: Task) => role !== "peer" || task.assignees.includes(viewer);
 
-  function move(task: Task, target: Column) {
+  function move(task: Task, target: string) {
     if (!board || task.project !== board.id || !canMove(task) || target === task.column) return;
     moveSampleTask(task, target);
     setNotice(`Moved ${task.title} to ${target}.`);
   }
 
-  function drop(event: DragEvent<HTMLElement>, column: Column) {
+  function drop(event: DragEvent<HTMLElement>, column: string) {
     event.preventDefault();
     const task = boardTasks.find(({ id }) => id === event.dataTransfer.getData("text/plain"));
     if (task) move(task, column);
@@ -125,25 +133,51 @@ export function TasksPrototype({ boardId, view, taskId, role }: { boardId?: stri
         <nav className={styles.views} aria-label="Board layout">
           {viewTypes.map(([id, title]) => <Link key={id} href={tasksHref(role, id, board.id, selected?.id)} aria-current={view === id ? "page" : undefined}>{title}</Link>)}
         </nav>
+        {canAddColumn && (addingColumn ? <form className={styles.addColumn} onSubmit={(event) => {
+          event.preventDefault();
+          const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
+          const currentColumns = boardColumns[board.id] ?? defaultColumns;
+          if (!name || name.length > 32) {
+            setNotice("Enter a Column name of 1 to 32 characters.");
+            return;
+          }
+          if (currentColumns.some((column) => column.toLowerCase() === name.toLowerCase())) {
+            setNotice("A Column with that name already exists.");
+            return;
+          }
+          boardColumns = { ...boardColumns, [board.id]: [...currentColumns, name] };
+          listeners.forEach((listener) => listener());
+          setActiveColumn(name);
+          setAddingColumn(false);
+          setNotice(`Added ${name}.`);
+        }}>
+          <label className={styles.role}>Column name<input name="name" maxLength={32} required /></label>
+          <button type="submit">Add Column</button>
+          <button type="button" onClick={() => setAddingColumn(false)}>Cancel</button>
+        </form> : <button className={styles.addColumnButton} type="button" onClick={() => setAddingColumn(true)}>+ Add Column</button>)}
         {view === "focus" && <div className={styles.columnPicker} role="group" aria-label="Columns">
           {columns.map((column) => <button key={column} type="button" aria-pressed={activeColumn === column} onClick={() => setActiveColumn(column)}>{column}</button>)}
         </div>}
-        <div className={view === "focus" ? styles.focus : styles.board}>
-          {columns.filter((column) => view === "board" || column === activeColumn).map((column) => {
-            const entries = boardTasks.filter((task) => task.column === column);
-            return <section key={column} className={styles.column} aria-label={column} onDragOver={(event) => event.preventDefault()} onDrop={(event) => drop(event, column)}>
-              <header><h2>{column}</h2><span>{entries.length}</span></header>
-              {entries.length === 0 && <p>No Tasks in this Column.</p>}
-              <ul>{entries.map((task) => <li key={task.id} data-mine={task.assignees.includes(viewer) || undefined} draggable={canMove(task)} onDragStart={(event) => {
-                event.dataTransfer.setData("text/plain", task.id);
-                event.dataTransfer.effectAllowed = "move";
-              }}>
-                <button type="button" className={styles.taskTitle} aria-expanded={selected?.id === task.id} onClick={() => setInspectedTask(task.id)}>{task.title}</button>
-                <small>{task.assignees.length ? task.assignees.join(", ") : "Unassigned"}</small>
-                {task.due && <time dateTime={task.due}>Due {task.due}</time>}
-              </li>)}</ul>
-            </section>;
-          })}
+        <div className={view === "focus" ? styles.focus : styles.boardLayout}>
+          <div className={view === "board" ? styles.board : undefined}
+            role={view === "board" ? "region" : undefined} aria-label={view === "board" ? "Board Columns" : undefined}
+            tabIndex={view === "board" ? 0 : undefined}>
+            {columns.filter((column) => view === "board" || column === (columns.includes(activeColumn) ? activeColumn : columns[0])).map((column) => {
+              const entries = boardTasks.filter((task) => task.column === column);
+              return <section key={column} className={styles.column} aria-label={column} onDragOver={(event) => event.preventDefault()} onDrop={(event) => drop(event, column)}>
+                <header><h2>{column}</h2><span>{entries.length}</span></header>
+                {entries.length === 0 && <p>No Tasks in this Column.</p>}
+                <ul>{entries.map((task) => <li key={task.id} data-mine={task.assignees.includes(viewer) || undefined} draggable={canMove(task)} onDragStart={(event) => {
+                  event.dataTransfer.setData("text/plain", task.id);
+                  event.dataTransfer.effectAllowed = "move";
+                }}>
+                  <button type="button" className={styles.taskTitle} aria-expanded={selected?.id === task.id} onClick={() => setInspectedTask(task.id)}>{task.title}</button>
+                  <small>{task.assignees.length ? task.assignees.join(", ") : "Unassigned"}</small>
+                  {task.due && <time dateTime={task.due}>Due {task.due}</time>}
+                </li>)}</ul>
+              </section>;
+            })}
+          </div>
           {selected && <aside className={styles.detail} aria-label="Task details">
             <header><h2>{selected.title}</h2><button type="button" onClick={() => setInspectedTask(undefined)}>Close details</button></header>
             <p>{selected.description}</p>

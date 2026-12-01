@@ -298,7 +298,7 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
       </div>}
       {(board.archived || project.archived) && <p>{project.archived ? "Archived Project" : "Archived Board"}</p>}
     </header>
-    {columns.length ? <div className={styles.board} ref={boardElement} onDragLeave={(event) => {
+    {columns.length ? <div className={styles.board} ref={boardElement} role="region" aria-label="Board Columns" tabIndex={0} onDragLeave={(event) => {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropColumn(null);
     }}>
       {columns.map((column, index) => <section className={styles.column} key={column.id} aria-labelledby={`column-${column.id}`}
