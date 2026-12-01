@@ -6,13 +6,14 @@ import { isAdministrator, type Actor } from "@/lib/admin";
 import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects } from "@/lib/db/schema";
 import { auditColumns } from "./audit";
 import { portalFail, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
+import { firstIssue } from "./input";
+import { POSITION_GAP } from "./task-writes";
 
 // Administrator Project management (§15.1, §15.2, §15.7). Each write and its audit entry go in one batch.
 
 const UNAUTHORIZED = portalFail(401, "Unauthorized");
 const NOT_FOUND = portalFail(404, "Not found");
 const OK = { status: 200, body: { ok: true } } satisfies PortalResult;
-const firstIssue = (error: z.ZodError) => error.issues[0]?.message ?? "Invalid request";
 
 /** Most member IDs one request may name; a 16 KiB body holds this many with room to spare. */
 export const MAX_PROJECT_MEMBERS = 300;
@@ -47,13 +48,14 @@ const insertMembers = (db: PortalDb, id: string, ids: string[], where?: SQL) =>
   db.insert(projectMembers).select(db.select({ projectId: sql<string>`${id}`.as("project_id"), userId: peerAdvisers.userId, addedAt: sql<number>`unixepoch()`.as("added_at") })
     .from(peerAdvisers).where(and(inIds(peerAdvisers.userId, ids), where))).onConflictDoNothing();
 
+const CHANGED = portalFail(409, "That Project changed; reload and try again");
+
 /** Why a guarded Project write changed nothing: the Project is gone, archived, or a default one. */
-async function refusal(db: PortalDb, id: string, defaultMessage: string) {
+async function refusal(db: PortalDb, id: string, whenDefault = CHANGED) {
   const [row] = await db.select({ defaultKey: projects.defaultKey, archivedAt: projects.archivedAt }).from(projects).where(eq(projects.id, id)).limit(1);
   if (!row) return NOT_FOUND;
   if (row.archivedAt !== null) return portalFail(409, "That Project is archived");
-  if (row.defaultKey !== null) return portalFail(409, defaultMessage);
-  return portalFail(409, "That Project changed; reload and try again");
+  return row.defaultKey !== null ? whenDefault : CHANGED;
 }
 
 const STARTER_COLUMNS = ["Ready", "In Progress", "Done"] as const;
@@ -70,9 +72,9 @@ export async function createProject({ db, adminSubs }: PortalAdminDeps, actor: A
   await db.batch([
     db.insert(projects).values({ id, name, createdByUserId: actor.id }),
     insertMembers(db, id, ids),
-    db.insert(boards).values({ id: boardId, projectId: id, name: "Board", position: 1024, createdByUserId: actor.id }),
+    db.insert(boards).values({ id: boardId, projectId: id, name: "Board", position: POSITION_GAP, createdByUserId: actor.id }),
     db.insert(boardColumns).values(STARTER_COLUMNS.map((column, i) => ({
-      id: crypto.randomUUID(), boardId, name: column, position: (i + 1) * 1024, isDone: column === "Done",
+      id: crypto.randomUUID(), boardId, name: column, position: (i + 1) * POSITION_GAP, isDone: column === "Done",
     }))),
     db.insert(adminAuditLog).values({ id: crypto.randomUUID(), actorGoogleSub: actor.googleSub, action: "create_project", targetType: "project", targetId: id, targetLabel: name }),
   ]);
@@ -91,7 +93,7 @@ export async function renameProject({ db, adminSubs }: PortalAdminDeps, actor: A
       .from(projects).where(target)),
     db.update(projects).set({ name, updatedAt: sql`(unixepoch())` }).where(target),
   ]);
-  return entry.meta.changes ? OK : refusal(db, id, "That Project changed; reload and try again");
+  return entry.meta.changes ? OK : refusal(db, id);
 }
 
 /** Archives a custom Project. Default Projects are never archived, and nothing deletes a Project. */
@@ -108,7 +110,7 @@ export async function archiveProject({ db, adminSubs }: PortalAdminDeps, actor: 
       .from(projects).where(target)),
     db.update(projects).set({ archivedAt: sql`(unixepoch())`, updatedAt: sql`(unixepoch())` }).where(target),
   ]);
-  return entry.meta.changes ? OK : refusal(db, id, "Default Projects cannot be archived");
+  return entry.meta.changes ? OK : refusal(db, id, portalFail(409, "Default Projects cannot be archived"));
 }
 
 /**
@@ -130,5 +132,5 @@ export async function updateProjectMembers({ db, adminSubs }: PortalAdminDeps, a
     db.delete(projectMembers).where(and(eq(projectMembers.projectId, id), sql`not ${inIds(projectMembers.userId, ids)}`, editable)),
     insertMembers(db, id, ids, editable),
   ]);
-  return entry.meta.changes ? OK : refusal(db, id, "Default Projects take their members from roles");
+  return entry.meta.changes ? OK : refusal(db, id, portalFail(409, "Default Projects take their members from roles"));
 }
