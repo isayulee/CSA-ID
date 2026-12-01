@@ -1,9 +1,11 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
+import type { HourSlot } from "@/lib/advising-slots";
 import { getDb } from "@/lib/db";
-import { campuses, courses, peerAdvisers, users } from "@/lib/db/schema";
-import { requirePeerAdviserPage } from "./access";
-import { findAdvisingRequest, findAdvisingRequests, LIST_FILTER_ERROR } from "./advising-requests";
+import { advisingRequests, campuses, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, users } from "@/lib/db/schema";
+import { rankPeerAdvisers } from "@/lib/matching";
+import { requirePeerAdviserPage, type PortalDb } from "./access";
+import { findAdvisingRequest, findAdvisingRequests, LIST_FILTER_ERROR, type OpenedAdvisingRequest } from "./advising-requests";
 
 /** The page's search params, as Next passes them. */
 export type SchedulerQuery = Record<string, string | string[] | undefined>;
@@ -20,28 +22,82 @@ function filtersFrom(query: SchedulerQuery) {
   return filters;
 }
 
+/**
+ * The Peer Advisers an Administrator may assign the opened request to (#193): everyone but its current claimant,
+ * by name, each marked when on the request's Campus.
+ */
+function assigneesFor(
+  request: { campusId: string | null; claimant: { userId: string } | null },
+  peerAdviserRows: { userId: string; name: string | null; campusId: string }[],
+) {
+  return peerAdviserRows
+    .filter(({ userId }) => userId !== request.claimant?.userId)
+    .map(({ userId, name, campusId }) => ({ userId, name, sameCampus: campusId === request.campusId }));
+}
+
+type MatchableRequest = Extract<OpenedAdvisingRequest, { slots: unknown }>;
+
+/**
+ * Matching for an opened unclaimed request (§14.6): the Peer Advisers who tutor its Course on its Campus, ranked.
+ * Computed on every open and never stored; a person still claims or assigns.
+ */
+async function matchPeerAdvisers(db: PortalDb, request: MatchableRequest) {
+  const { courseCode, campusId } = request;
+  const tutors = courseCode && campusId
+    ? db.select({ userId: peerAdvisers.userId }).from(peerAdvisers)
+      .innerJoin(peerAdviserCourses, and(eq(peerAdviserCourses.userId, peerAdvisers.userId), eq(peerAdviserCourses.courseCode, courseCode)))
+      .where(eq(peerAdvisers.campusId, campusId))
+    : null;
+  const [names, availability, claimed] = tutors ? await db.batch([
+    db.select({ userId: users.id, name: users.name }).from(users).where(inArray(users.id, tutors)),
+    db.select({ userId: peerAdviserAvailability.userId, weekday: peerAdviserAvailability.weekday, hour: peerAdviserAvailability.hour })
+      .from(peerAdviserAvailability).where(inArray(peerAdviserAvailability.userId, tutors)),
+    db.select({ userId: advisingRequests.claimedByUserId, count: count() }).from(advisingRequests)
+      .where(and(inArray(advisingRequests.claimedByUserId, tutors), inArray(advisingRequests.status, ["pending", "rescheduled"])))
+      .groupBy(advisingRequests.claimedByUserId),
+  ]) : [[], [], []];
+  const claimedCount = new Map(claimed.map(({ userId, count }) => [userId, count]));
+  const result = rankPeerAdvisers(
+    // The schema's checks keep weekdays at 1-6 and hours at 8-16.
+    { courseCode, campusId, timesUnclear: request.timesUnclear, slots: request.slots as HourSlot[] },
+    names.map(({ userId }) => ({
+      userId, campusId: campusId ?? "", courseCodes: courseCode ? [courseCode] : [],
+      availability: availability.filter((slot) => slot.userId === userId) as HourSlot[],
+      claimedPendingOrRescheduledCount: claimedCount.get(userId) ?? 0,
+    })),
+  );
+  if (!result.ok) return result;
+  const nameOf = new Map(names.map(({ userId, name }) => [userId, name]));
+  return { ok: true as const, slotCount: request.slots.length, suggestions: result.suggestions.map((suggestion) => ({ ...suggestion, name: nameOf.get(suggestion.userId) ?? "A Peer Adviser" })) };
+}
+
+export type MatchingSuggestions = Awaited<ReturnType<typeof matchPeerAdvisers>>;
+
 /** Everything the live `/portal/scheduler` page shows (§14.10). Everyone but a Peer Adviser or Administrator gets the 404. */
 export async function loadScheduler(query: SchedulerQuery) {
   const actor = await requirePeerAdviserPage();
   const db = getDb();
   const filters = filtersFrom(query);
   const requestId = typeof query.request === "string" && query.request ? query.request : null;
-  const [found, selected, courseOptions, campusOptions, claimantOptions] = await Promise.all([
+  const [found, selected, courseOptions, campusOptions, peerAdviserRows] = await Promise.all([
     findAdvisingRequests(db, actor, filters),
     requestId ? findAdvisingRequest(db, actor, requestId) : null,
     db.select({ code: courses.code, title: courses.title }).from(courses).orderBy(asc(courses.code)),
     db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(asc(campuses.name)),
-    db.select({ userId: users.id, name: users.name }).from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name)),
+    db.select({ userId: users.id, name: users.name, campusId: peerAdvisers.campusId }).from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name)),
   ]);
+  const matching = selected && "slots" in selected && selected.claimant === null ? await matchPeerAdvisers(db, selected) : null;
   return {
-    viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser },
+    viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser, isAdministrator: actor.isAdministrator },
     filters,
-    options: { courses: courseOptions, campuses: campusOptions, claimants: claimantOptions },
+    options: { courses: courseOptions, campuses: campusOptions, claimants: peerAdviserRows.map(({ userId, name }) => ({ userId, name })) },
+    assignees: actor.isAdministrator && selected ? assigneesFor(selected, peerAdviserRows) : [],
     requests: found?.requests ?? [],
     hasMore: found?.hasMore ?? false,
     filterError: found ? null : LIST_FILTER_ERROR,
     requestId,
     selected,
+    matching,
   };
 }
 

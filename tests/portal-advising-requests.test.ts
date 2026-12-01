@@ -115,6 +115,24 @@ describe("claiming", () => {
     expect(entries).toHaveLength(2);
   });
 
+  it("lets an Administrator reassign a request a Peer Adviser claimed in the meantime, and audits it (#193)", async () => {
+    const id = await seedRequest();
+    await signIn("amy");
+    expect((await claim(id)).status).toBe(200);
+    await signIn("admin");
+    expect((await assign(id, "ben")).status).toBe(200);
+    expect((await requestRow(id)).claimedByUserId).toBe("ben");
+    const entries = await t.db.select().from(adminAuditLog).where(and(eq(adminAuditLog.action, "assign_advising_request"), eq(adminAuditLog.targetId, id)));
+    expect(entries).toMatchObject([{ actorGoogleSub: "sub-admin", targetType: "advising_request", targetLabel: "Calculus 1/MATH146 · ben@example.test" }]);
+  });
+
+  it("answers an assign for a request that doesn't exist with 404, and writes nothing", async () => {
+    await signIn("admin");
+    const before = (await t.db.select().from(adminAuditLog)).length;
+    expect((await assign("req-missing", "amy")).status).toBe(404);
+    expect(await t.db.select().from(adminAuditLog)).toHaveLength(before);
+  });
+
   it("refuses assigning for a User who is not an Administrator", async () => {
     const id = await seedRequest();
     await signIn("amy");

@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { teamsNotice, type NotifiableRequest } from "@/lib/portal/teams-chat-link";
 import { statuses } from "./model";
 import { AvailabilityGrid } from "./people";
-import { StaleRequest, useRequestPost } from "./scheduler-action";
+import { StaleNotice, useSchedulerPost } from "./scheduler-action";
 import styles from "./scheduler.module.css";
 
 type Slot = { weekday: number; onDate: string; hour: number };
@@ -17,7 +17,7 @@ function RequestForm({ title, endpoint, button, busyLabel, read, children }: {
   read: (data: FormData) => object | string;
   children: React.ReactNode;
 }) {
-  const request = useRequestPost(endpoint);
+  const request = useSchedulerPost(`/api/portal/advising-requests/${endpoint}`);
   const [saved, setSaved] = useState(false);
   const headingId = useId();
 
@@ -27,13 +27,13 @@ function RequestForm({ title, endpoint, button, busyLabel, read, children }: {
     const form = event.currentTarget;
     const body = read(new FormData(form));
     if (typeof body === "string") return request.setError(body);
-    if (await request.post(body)) {
+    if (await request.send(body)) {
       setSaved(true);
       if (endpoint === "notes") form.reset();
     }
   }
 
-  if (request.stale) return <StaleRequest {...request} />;
+  if (request.stale) return <StaleNotice error={request.error} reload={request.reload} refreshing={request.refreshing} />;
   return <form className={styles.editor} onSubmit={submit} aria-labelledby={headingId}>
     <h3 id={headingId}>{title}</h3>
     {children}
