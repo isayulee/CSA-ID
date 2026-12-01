@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks, users } from "@/lib/db/schema";
+import { manilaDate } from "@/lib/manila-date";
 import { portalFail, type PortalActor, type PortalDb, type PortalResult } from "./access";
 
 type Project = typeof projects.$inferSelect;
@@ -97,10 +98,7 @@ export async function readProjects(db: PortalDb, actor: PortalActor): Promise<Po
   return { status: 200, body: { projects: await listProjects(db, actor) } };
 }
 
-// Asia/Manila is UTC+8 and has no daylight saving time.
-const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-type MyTask = {
+export type MyTask = {
   id: string; title: string; dueOn: string | null; overdue: boolean;
   project: { id: string; name: string }; board: { id: string; name: string }; column: { id: string; name: string };
 };
@@ -111,8 +109,10 @@ type MyTask = {
  * today's date in Asia/Manila.
  */
 async function listMyTasks(db: PortalDb, actor: PortalActor): Promise<MyTask[]> {
-  const reachable = await reachableProjects(db, actor);
-  if (reachable.length === 0) return [];
+  const reachable = new Set((await reachableProjects(db, actor)).map(({ project }) => project.id));
+  if (reachable.size === 0) return [];
+  // Reach is filtered here, not in SQL: an Administrator reaches every Project, and D1 binds at most
+  // 100 parameters per statement. The rows are only the viewer's own assignments, so the list stays small.
   const rows = await db.select({
     id: tasks.id, title: tasks.title, dueOn: tasks.dueOn,
     projectId: projects.id, projectName: projects.name,
@@ -128,11 +128,10 @@ async function listMyTasks(db: PortalDb, actor: PortalActor): Promise<MyTask[]> 
       eq(taskAssignees.userId, actor.user.id),
       eq(boardColumns.isDone, false),
       isNull(boards.archivedAt),
-      inArray(boards.projectId, reachable.map(({ project }) => project.id)),
     ))
     .orderBy(sql`${tasks.dueOn} is null`, asc(tasks.dueOn), asc(tasks.title), asc(tasks.id));
-  const today = new Date(Date.now() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
-  return rows.map((row) => ({
+  const today = manilaDate(Date.now());
+  return rows.filter((row) => reachable.has(row.projectId)).map((row) => ({
     id: row.id,
     title: row.title,
     dueOn: row.dueOn,

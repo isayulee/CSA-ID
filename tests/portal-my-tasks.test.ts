@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks, users } from "@/lib/db/schema";
+import { chunk } from "@/lib/portal/batch";
+import type { MyTask } from "@/lib/portal/tasks";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -15,7 +17,6 @@ const myTasksRoute = await import("@/app/api/portal/tasks/mine/route");
 let t: TestDb;
 const getMyTasks = () => myTasksRoute.GET(new Request("http://localhost:3100/api/portal/tasks/mine"));
 
-type MyTask = { id: string; title: string; dueOn: string | null; overdue: boolean; project: { id: string }; board: { id: string }; column: { id: string } };
 
 async function seedUser(id: string) {
   await t.db.insert(users).values({ id, googleSub: `sub-${id}`, email: `${id}@example.test`, name: `${id} name` });
@@ -133,6 +134,23 @@ describe("GET /api/portal/tasks/mine", () => {
 
   it("is empty for an Administrator with no assigned Tasks", async () => {
     expect(await myTaskIds("admin")).toEqual([]);
+  });
+
+  it("reaches past D1's 100-parameter cap when the viewer can reach more than 100 Projects", async () => {
+    await seedPeerAdviser("ada");
+    state.bindings = { ADMIN_GOOGLE_SUBS: "sub-ada" };
+    const many = Array.from({ length: 120 }, (_, i) => `project-bulk-${i}`);
+    for (const ids of chunk(many, 40)) await t.db.insert(projects).values(ids.map((id) => ({ id, name: id })));
+    await t.db.insert(boards).values({ id: "board-bulk", projectId: many[119], name: "Plan", position: 1024 });
+    await t.db.insert(boardColumns).values({ id: "column-bulk", boardId: "board-bulk", name: "To do", position: 1024 });
+    await t.db.insert(tasks).values({ id: "task-bulk", boardId: "board-bulk", columnId: "column-bulk", position: 1024, title: "Bulk" });
+    await assign("task-bulk", "ada");
+    try {
+      expect(await myTaskIds("ada")).toEqual(["task-bulk"]);
+    } finally {
+      await t.db.delete(tasks).where(eq(tasks.id, "task-bulk"));
+      await t.db.delete(projects).where(like(projects.id, "project-bulk-%"));
+    }
   });
 
   it("reaches nothing for a User who is neither a Peer Adviser nor an Administrator", async () => {
