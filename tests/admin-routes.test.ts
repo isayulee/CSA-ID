@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { loadPublishedProfile } from "@/lib/public/published-profile";
-import { draftSocialLinks, profiles, publishedProfiles, publishedSocialLinks, reservedSlugs, users } from "@/lib/db/schema";
+import { abuseReports, adminAuditLog, draftSocialLinks, profiles, publishedProfiles, publishedSocialLinks, reservedSlugs, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -61,6 +61,7 @@ describe("publish after a suspension", () => {
 
 const suspend = await import("@/app/api/admin/suspend/route");
 const removeImages = await import("@/app/api/admin/remove-images/route");
+const closeReport = await import("@/app/api/admin/reports/close/route");
 
 describe("administrator routes", () => {
   it("reject a request without a same-origin Origin header", async () => {
@@ -105,5 +106,44 @@ describe("administrator routes", () => {
     expect(response.status).toBe(200);
     expect(deleted).toEqual(["img/joy/a1"]);
     expect(state.purged).toEqual(["joy"]);
+  });
+});
+
+describe("closing an Abuse Report", () => {
+  const close = (body: unknown, headers?: Record<string, string>) => closeReport.POST(post("/api/admin/reports/close", body, headers));
+  const signInAdmin = async () => {
+    const [admin] = await t.db.select().from(users).where(eq(users.id, "u-admin"));
+    state.current = { user: admin, profile: null };
+  };
+
+  it("gives a signed-in User who is not an Administrator a 403 and a signed-out visitor a 401, and changes nothing", async () => {
+    const reporter = await seedUserWithProfile("kim", "published");
+    await t.db.insert(abuseReports).values({ id: "r-kim", profileId: "kim", slug: "kim", reason: "impersonation", details: "Fake Kim" });
+    state.current = reporter;
+    const forbidden = await close({ reportId: "r-kim", outcome: "dismissed", reason: "Mine" });
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toEqual({ error: "Forbidden" });
+    state.current = null;
+    expect((await close({ reportId: "r-kim", outcome: "dismissed", reason: "Mine" })).status).toBe(401);
+    const [row] = await t.db.select().from(abuseReports).where(eq(abuseReports.id, "r-kim"));
+    expect(row.status).toBe("open");
+    expect(await t.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, "r-kim"))).toEqual([]);
+  });
+
+  it("passes guardMutation: a cross-origin or oversized request is refused before the action runs", async () => {
+    await signInAdmin();
+    expect((await close({ reportId: "r-kim", outcome: "resolved", reason: "x" }, {})).status).toBe(403);
+    expect((await close({ reportId: "r-kim", outcome: "resolved", reason: "x".repeat(5000) })).status).toBe(413);
+    const [row] = await t.db.select().from(abuseReports).where(eq(abuseReports.id, "r-kim"));
+    expect(row.status).toBe("open");
+  });
+
+  it("lets an Administrator resolve a report once, without purging any public page", async () => {
+    await signInAdmin();
+    const response = await close({ reportId: "r-kim", outcome: "resolved", reason: "Suspended the Profile" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, slug: null });
+    expect(state.purged).toEqual([]);
+    expect((await close({ reportId: "r-kim", outcome: "dismissed", reason: "Again" })).status).toBe(409);
   });
 });

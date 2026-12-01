@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
-import { listOpenReports, removeProfileImages, suspendProfile } from "@/lib/admin";
+import { closeReport, listOpenReports, removeProfileImages, suspendProfile } from "@/lib/admin";
 import { loadPublishedProfile } from "@/lib/public/published-profile";
 import { abuseReports, adminAuditLog, profiles, publishedProfiles, reservedSlugs, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
@@ -119,6 +119,49 @@ describe("suspendProfile", () => {
     expect((await suspendProfile(deps(), ADMIN, { profileId: "cyd", reason: "Spam" })).status).toBe(200);
     expect((await suspendProfile(deps(), ADMIN, { profileId: "cyd", reason: "Spam again" })).status).toBe(409);
     expect(await auditFor("cyd")).toHaveLength(1);
+  });
+});
+
+describe("closeReport", () => {
+  const reportStatus = async (id: string) => (await t.db.select({ status: abuseReports.status }).from(abuseReports).where(eq(abuseReports.id, id)))[0]?.status;
+  const reportAudit = (id: string) => t.db.select().from(adminAuditLog).where(and(eq(adminAuditLog.targetType, "abuse_report"), eq(adminAuditLog.targetId, id)));
+
+  it("resolves or dismisses an open report, audits it with the reason, and takes it out of the open list", async () => {
+    await seedPublished("kai");
+    await t.db.insert(abuseReports).values([
+      { id: "r-kai-1", profileId: "kai", slug: "kai", reason: "impersonation", details: "Fake Kai" },
+      { id: "r-kai-2", profileId: "kai", slug: "kai", reason: "malicious-link", details: "Looks fine" },
+    ]);
+    expect(await closeReport(deps(), ADMIN, { reportId: "r-kai-1", outcome: "resolved", reason: "Suspended the Profile" })).toEqual({ status: 200, body: { ok: true, slug: null } });
+    expect(await closeReport(deps(), ADMIN, { reportId: "r-kai-2", outcome: "dismissed", reason: "  Link is safe  " })).toEqual({ status: 200, body: { ok: true, slug: null } });
+    expect(await reportStatus("r-kai-1")).toBe("resolved");
+    expect(await reportStatus("r-kai-2")).toBe("dismissed");
+    expect(await reportAudit("r-kai-1")).toEqual([expect.objectContaining({ actorGoogleSub: "admin-sub", action: "resolve_report", targetLabel: "kai", reason: "Suspended the Profile" })]);
+    expect(await reportAudit("r-kai-2")).toEqual([expect.objectContaining({ action: "dismiss_report", reason: "Link is safe" })]);
+    const open = await listOpenReports(deps(), ADMIN);
+    expect("reports" in open.body && open.body.reports.map((report) => report.id)).not.toContain("r-kai-1");
+  });
+
+  it("refuses to close a report twice, even when two Administrators close it at the same moment", async () => {
+    await t.db.insert(abuseReports).values({ id: "r-race", slug: null, reason: "impersonation", details: "Race" });
+    const results = await Promise.all([
+      closeReport(deps(), ADMIN, { reportId: "r-race", outcome: "resolved", reason: "First" }),
+      closeReport(deps(), ADMIN, { reportId: "r-race", outcome: "dismissed", reason: "Second" }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    expect(await reportAudit("r-race")).toHaveLength(1);
+    expect(await closeReport(deps(), ADMIN, { reportId: "r-race", outcome: "dismissed", reason: "Again" })).toEqual({ status: 409, body: { error: "This Abuse Report is already closed" } });
+    expect(await reportAudit("r-race")).toHaveLength(1);
+  });
+
+  it("requires a reason, a known outcome and an existing report, and refuses a User who is not an Administrator", async () => {
+    await t.db.insert(abuseReports).values({ id: "r-open", slug: null, reason: "impersonation", details: "Still open" });
+    expect((await closeReport(deps(), ADMIN, { reportId: "r-open", outcome: "resolved", reason: "   " })).status).toBe(400);
+    expect((await closeReport(deps(), ADMIN, { reportId: "r-open", outcome: "deleted", reason: "Why" })).status).toBe(400);
+    expect((await closeReport(deps(), ADMIN, { reportId: "r-missing", outcome: "resolved", reason: "Why" })).status).toBe(404);
+    expect((await closeReport(deps(), { id: "u-x", googleSub: "sub-x" }, { reportId: "r-open", outcome: "resolved", reason: "Why" })).status).toBe(403);
+    expect(await reportStatus("r-open")).toBe("open");
+    expect(await reportAudit("r-open")).toEqual([]);
   });
 });
 

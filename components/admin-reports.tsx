@@ -9,7 +9,14 @@ const REASON_LABELS: Record<string, string> = {
   "prohibited-content": "Prohibited content",
 };
 
-type Action = "suspend" | "remove-images";
+type Action = "suspend" | "remove-images" | "resolved" | "dismissed";
+
+const ACTIONS: Record<Action, { path: string; pending: string; done: string }> = {
+  "suspend": { path: "suspend", pending: "Suspending…", done: "Profile suspended" },
+  "remove-images": { path: "remove-images", pending: "Removing images…", done: "Images removed" },
+  "resolved": { path: "reports/close", pending: "Resolving…", done: "Report resolved" },
+  "dismissed": { path: "reports/close", pending: "Dismissing…", done: "Report dismissed" },
+};
 
 const reportDateTime = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -25,17 +32,22 @@ function ReportRow({ report }: { report: OpenReport }) {
   const busy = activeAction !== null;
   const [notice, setNotice] = useState("");
   const [status, setStatus] = useState(report.profileStatus);
+  const [closed, setClosed] = useState(false);
 
   async function run(action: Action) {
+    const { path, pending, done } = ACTIONS[action];
     setActiveAction(action);
     resultRef.current?.focus();
-    setNotice(action === "suspend" ? "Suspending…" : "Removing images…");
+    setNotice(pending);
+    const closing = action === "resolved" || action === "dismissed";
+    const body = closing ? { reportId: report.id, outcome: action, reason } : { profileId: report.profileId, reason };
     try {
-      const response = await fetch(`/api/admin/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profileId: report.profileId, reason }) });
+      const response = await fetch(`/api/admin/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) return setNotice(result.error || "That didn't work. Try again");
       if (action === "suspend") setStatus("suspended");
-      setNotice(action === "suspend" ? "Profile suspended" : "Images removed");
+      if (closing) setClosed(true);
+      setNotice(done);
       setReason("");
     } catch {
       setNotice("That didn't work. Check your connection and try again");
@@ -44,7 +56,8 @@ function ReportRow({ report }: { report: OpenReport }) {
     }
   }
 
-  const canAct = Boolean(report.profileId) && reason.trim().length > 0 && !busy;
+  const canAct = !closed && reason.trim().length > 0 && !busy;
+  const who = report.displayName ?? "this User";
   return (
     <li className="adminReport">
       <div className="adminReportHead">
@@ -57,18 +70,20 @@ function ReportRow({ report }: { report: OpenReport }) {
           : "This Profile's account was deleted."}
       </p>
       <p className="adminReportDetails">{report.details}</p>
-      {report.profileId && (
-        <div className="adminReportActions">
-          <label className="field">Reason for the audit log
-            <input value={reason} maxLength={1000} onChange={(event) => setReason(event.target.value)} />
-          </label>
-          <div className="buttonRow">
-            <button className="button buttonSmall" type="button" disabled={!canAct || status === "suspended"} aria-label={`Suspend Profile for ${report.displayName ?? "this User"}`} onClick={() => run("suspend")}>{activeAction === "suspend" ? "Suspending…" : "Suspend Profile"}</button>
-            <button className="buttonSecondary buttonSmall" type="button" disabled={!canAct} aria-label={`Remove images for ${report.displayName ?? "this User"}`} onClick={() => run("remove-images")}>{activeAction === "remove-images" ? "Removing images…" : "Remove images"}</button>
-          </div>
-          <p className="formStatus" role="status" ref={resultRef} tabIndex={-1}>{notice}</p>
+      <div className="adminReportActions">
+        <label className="field">Reason for the audit log
+          <input value={reason} maxLength={1000} disabled={closed} onChange={(event) => setReason(event.target.value)} />
+        </label>
+        <div className="buttonRow">
+          {report.profileId && <>
+            <button className="button buttonSmall" type="button" disabled={!canAct || status === "suspended"} aria-label={`Suspend Profile for ${who}`} onClick={() => run("suspend")}>{activeAction === "suspend" ? ACTIONS.suspend.pending : "Suspend Profile"}</button>
+            <button className="buttonSecondary buttonSmall" type="button" disabled={!canAct} aria-label={`Remove images for ${who}`} onClick={() => run("remove-images")}>{activeAction === "remove-images" ? ACTIONS["remove-images"].pending : "Remove images"}</button>
+          </>}
+          <button className="buttonSecondary buttonSmall" type="button" disabled={!canAct} aria-label={`Resolve report about ${who}`} onClick={() => run("resolved")}>{activeAction === "resolved" ? ACTIONS.resolved.pending : "Resolve"}</button>
+          <button className="buttonSecondary buttonSmall" type="button" disabled={!canAct} aria-label={`Dismiss report about ${who}`} onClick={() => run("dismissed")}>{activeAction === "dismissed" ? ACTIONS.dismissed.pending : "Dismiss"}</button>
         </div>
-      )}
+        <p className="formStatus" role="status" ref={resultRef} tabIndex={-1}>{notice}</p>
+      </div>
     </li>
   );
 }
