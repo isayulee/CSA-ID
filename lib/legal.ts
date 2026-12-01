@@ -10,6 +10,8 @@ export type LegalDocument = {
 /** The Terms version a User accepts before first publication (`profiles.terms_version`). */
 export const TERMS_VERSION = "placeholder-2026-12-01";
 
+export const PRIVACY_VERSION = "placeholder-2026-12-01";
+
 const PLACEHOLDER_NOTICE = "Placeholder text. The site owner has not supplied the final wording yet. Nothing on this page is in force.";
 
 export const TERMS: LegalDocument = {
@@ -47,7 +49,7 @@ export const TERMS: LegalDocument = {
 
 export const PRIVACY: LegalDocument = {
   title: "Privacy Policy",
-  version: "placeholder-2026-12-01",
+  version: PRIVACY_VERSION,
   effectiveDate: "2026-12-01",
   sections: [
     { heading: "Draft notice", paragraphs: [PLACEHOLDER_NOTICE] },

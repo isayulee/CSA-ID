@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import Home from "@/app/page";
 import PrivacyPage from "@/app/privacy/page";
 import TermsPage from "@/app/terms/page";
 import { PRIVACY, TERMS, TERMS_VERSION } from "@/lib/legal";
@@ -27,6 +28,12 @@ describe("Terms and Privacy Policy pages", () => {
     const html = render(PrivacyPage);
     expect(html).toContain(`Version ${PRIVACY.version}`);
     expect(html).toContain(`Effective ${PRIVACY.effectiveDate}`);
+  });
+
+  it("links both pages from the site footer", () => {
+    const footer = render(Home).split("<footer")[1];
+    expect(footer).toContain('href="/terms"');
+    expect(footer).toContain('href="/privacy"');
   });
 
   it("keeps both addresses out of the Slug space", () => {
