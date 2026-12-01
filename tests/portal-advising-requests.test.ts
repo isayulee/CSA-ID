@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { and, eq } from "drizzle-orm";
 import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
@@ -74,6 +75,22 @@ beforeAll(async () => {
 afterAll(() => t.dispose());
 beforeEach(() => {
   state.current = null;
+});
+
+describe("Portal Home", () => {
+  it("shows the signed-in adviser's claimed requests and excludes other claimants", async () => {
+    const { PortalOverview } = await import("@/components/portal/portal-overview");
+    const mine = await seedRequest({ topic: "My Portal session", claimedByUserId: "amy", claimedAt: 1_700_000_000 });
+    await seedRequest({ topic: "Another Portal session", claimedByUserId: "ben", claimedAt: 1_700_000_000 });
+    const page = await PortalOverview({
+      db: t.db,
+      actor: { user: { id: "amy", googleSub: "sub-amy", name: "Amy" }, isPeerAdviser: true, isAdministrator: false },
+    });
+    const html = renderToStaticMarkup(page);
+    expect(html).toContain("My Portal session");
+    expect(html).toContain(`manage=1&amp;request=${mine}`);
+    expect(html).not.toContain("Another Portal session");
+  });
 });
 
 describe("who reaches the Scheduler", () => {
