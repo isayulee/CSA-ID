@@ -213,6 +213,23 @@
   display: grid;
   gap: 10px;
 }
+.assign {
+  display: grid;
+  gap: 6px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.assign select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 400;
+}
 .action button:disabled {
   cursor: progress;
   opacity: .7;

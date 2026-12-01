@@ -22,6 +22,19 @@ function filtersFrom(query: SchedulerQuery) {
   return filters;
 }
 
+/**
+ * The Peer Advisers an Administrator may assign the opened request to (#193): everyone but its current claimant,
+ * by name, each marked when on the request's Campus.
+ */
+function assigneesFor(
+  request: { campusId: string | null; claimant: { userId: string } | null },
+  peerAdviserRows: { userId: string; name: string | null; campusId: string }[],
+) {
+  return peerAdviserRows
+    .filter(({ userId }) => userId !== request.claimant?.userId)
+    .map(({ userId, name, campusId }) => ({ userId, name, sameCampus: campusId === request.campusId }));
+}
+
 type MatchableRequest = Extract<OpenedAdvisingRequest, { slots: unknown }>;
 
 /**
@@ -66,18 +79,19 @@ export async function loadScheduler(query: SchedulerQuery) {
   const db = getDb();
   const filters = filtersFrom(query);
   const requestId = typeof query.request === "string" && query.request ? query.request : null;
-  const [found, selected, courseOptions, campusOptions, claimantOptions] = await Promise.all([
+  const [found, selected, courseOptions, campusOptions, peerAdviserRows] = await Promise.all([
     findAdvisingRequests(db, actor, filters),
     requestId ? findAdvisingRequest(db, actor, requestId) : null,
     db.select({ code: courses.code, title: courses.title }).from(courses).orderBy(asc(courses.code)),
     db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(asc(campuses.name)),
-    db.select({ userId: users.id, name: users.name }).from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name)),
+    db.select({ userId: users.id, name: users.name, campusId: peerAdvisers.campusId }).from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name)),
   ]);
   const matching = selected && "slots" in selected && selected.claimant === null ? await matchPeerAdvisers(db, selected) : null;
   return {
-    viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser },
+    viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser, isAdministrator: actor.isAdministrator },
     filters,
-    options: { courses: courseOptions, campuses: campusOptions, claimants: claimantOptions },
+    options: { courses: courseOptions, campuses: campusOptions, claimants: peerAdviserRows.map(({ userId, name }) => ({ userId, name })) },
+    assignees: actor.isAdministrator && selected ? assigneesFor(selected, peerAdviserRows) : [],
     requests: found?.requests ?? [],
     hasMore: found?.hasMore ?? false,
     filterError: found ? null : LIST_FILTER_ERROR,

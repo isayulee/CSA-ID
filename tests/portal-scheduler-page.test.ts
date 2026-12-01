@@ -135,6 +135,31 @@ describe("an open Advising Request", () => {
     expect(selected).toMatchObject({ access: "full", contact: { fullName: `Advisee of ${bens}` } });
   });
 
+  it("offers an Administrator every Peer Adviser to assign, marking the request's Campus, without the current claimant (#193)", async () => {
+    await seedUser("cara", false);
+    await t.db.insert(peerAdvisers).values({ userId: "cara", campusId: "makati" });
+    const makati = await seedRequest({ campusId: "makati", campusText: "Makati", claimedByUserId: "ben", claimedAt: 1 });
+    const noCampus = await seedRequest({ campusId: null, campusText: "Somewhere" });
+
+    await signIn("admin");
+    expect((await loadScheduler({ request: makati })).assignees).toEqual([
+      { userId: "amy", name: "amy name", sameCampus: false },
+      { userId: "cara", name: "cara name", sameCampus: true },
+    ]);
+    expect((await loadScheduler({ request: noCampus })).assignees.map((a) => [a.userId, a.sameCampus])).toEqual([
+      ["amy", false], ["ben", false], ["cara", false],
+    ]);
+    expect((await loadScheduler({})).assignees).toEqual([]);
+  });
+
+  it("offers a Peer Adviser who isn't an Administrator nobody to assign", async () => {
+    const open = await seedRequest();
+    await signIn("amy");
+    const result = await loadScheduler({ request: open });
+    expect(result.viewer.isAdministrator).toBe(false);
+    expect(result.assignees).toEqual([]);
+  });
+
   it("opens nothing for a request that doesn't exist", async () => {
     await signIn("amy");
     expect((await loadScheduler({ request: "req-missing" })).selected).toBeNull();
