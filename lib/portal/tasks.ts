@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { portalFail, type PortalActor, type PortalDb, type PortalResult } from "./access";
 
@@ -58,14 +58,19 @@ export async function projectAccess(db: PortalDb, actor: PortalActor, projectId:
 export type BoardSummary = { id: string; name: string; boardType: string; position: number };
 export type ProjectSummary = { id: string; name: string; defaultKey: Project["defaultKey"]; manage: boolean; boards: BoardSummary[] };
 
-/** The viewer's Projects that aren't archived, defaults first, each with its Boards that aren't archived, in position order. */
-export async function listProjects(db: PortalDb, actor: PortalActor): Promise<ProjectSummary[]> {
+/** The Projects that aren't archived and that the viewer can reach (§15.2). */
+async function reachableProjects(db: PortalDb, actor: PortalActor): Promise<ProjectAccess[]> {
   const [all, roles, memberships] = await Promise.all([
     db.select().from(projects).where(isNull(projects.archivedAt)),
     loadRoles(db, actor),
     customMembershipsOf(db, actor.user.id),
   ]);
-  const visible = all.flatMap((project) => accessFor(project, actor, roles, memberships) ?? []);
+  return all.flatMap((project) => accessFor(project, actor, roles, memberships) ?? []);
+}
+
+/** The viewer's Projects that aren't archived, defaults first, each with its Boards that aren't archived, in position order. */
+export async function listProjects(db: PortalDb, actor: PortalActor): Promise<ProjectSummary[]> {
+  const visible = await reachableProjects(db, actor);
   if (visible.length === 0) return [];
   const boardRows = await db.select({ id: boards.id, projectId: boards.projectId, name: boards.name, boardType: boards.boardType, position: boards.position })
     .from(boards)
@@ -90,6 +95,56 @@ export async function listProjects(db: PortalDb, actor: PortalActor): Promise<Pr
 
 export async function readProjects(db: PortalDb, actor: PortalActor): Promise<PortalResult> {
   return { status: 200, body: { projects: await listProjects(db, actor) } };
+}
+
+// Asia/Manila is UTC+8 and has no daylight saving time.
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+type MyTask = {
+  id: string; title: string; dueOn: string | null; overdue: boolean;
+  project: { id: string; name: string }; board: { id: string; name: string }; column: { id: string; name: string };
+};
+
+/**
+ * My Tasks (§15.6): the viewer's open Tasks, outside a done Column, on a Board and Project that aren't archived
+ * and that the viewer can still reach. Sorted by due date with undated Tasks last; overdue when due before
+ * today's date in Asia/Manila.
+ */
+async function listMyTasks(db: PortalDb, actor: PortalActor): Promise<MyTask[]> {
+  const reachable = await reachableProjects(db, actor);
+  if (reachable.length === 0) return [];
+  const rows = await db.select({
+    id: tasks.id, title: tasks.title, dueOn: tasks.dueOn,
+    projectId: projects.id, projectName: projects.name,
+    boardId: boards.id, boardName: boards.name,
+    columnId: boardColumns.id, columnName: boardColumns.name,
+  })
+    .from(taskAssignees)
+    .innerJoin(tasks, eq(tasks.id, taskAssignees.taskId))
+    .innerJoin(boardColumns, eq(boardColumns.id, tasks.columnId))
+    .innerJoin(boards, eq(boards.id, tasks.boardId))
+    .innerJoin(projects, eq(projects.id, boards.projectId))
+    .where(and(
+      eq(taskAssignees.userId, actor.user.id),
+      eq(boardColumns.isDone, false),
+      isNull(boards.archivedAt),
+      inArray(boards.projectId, reachable.map(({ project }) => project.id)),
+    ))
+    .orderBy(sql`${tasks.dueOn} is null`, asc(tasks.dueOn), asc(tasks.title), asc(tasks.id));
+  const today = new Date(Date.now() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    dueOn: row.dueOn,
+    overdue: row.dueOn !== null && row.dueOn < today,
+    project: { id: row.projectId, name: row.projectName },
+    board: { id: row.boardId, name: row.boardName },
+    column: { id: row.columnId, name: row.columnName },
+  }));
+}
+
+export async function readMyTasks(db: PortalDb, actor: PortalActor): Promise<PortalResult> {
+  return { status: 200, body: { tasks: await listMyTasks(db, actor) } };
 }
 
 const NOT_FOUND = () => portalFail(404, "Not found");
