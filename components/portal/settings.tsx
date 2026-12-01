@@ -8,7 +8,7 @@ import styles from "./portal.module.css";
 
 type Campus = { id: string; name: string };
 type Availability = { weekday: number; hour: number };
-type Preferences = { campusId: string; courseCategories: CourseCategory[]; availability: Availability[] };
+type Preferences = { studentAssistant: boolean; campusId: string; courseCategories: CourseCategory[]; availability: Availability[] };
 
 async function loadSettings(signal: AbortSignal) {
   const [settings, campuses] = await Promise.all([
@@ -105,7 +105,7 @@ export function Settings() {
     <header className={styles.pageHeading}><h1>Settings</h1></header>
     <PortalData label="Settings" load={loadSettings}>
       {({ peerAdviser, ...choices }) => peerAdviser
-        ? <SettingsPanels peerAdviser={peerAdviser} {...choices} />
+        ? <>{peerAdviser.studentAssistant && <p>Student Assistant</p>}<SettingsPanels peerAdviser={peerAdviser} {...choices} /></>
         : <p role="status">Peer Adviser approval is required to save Campus, Courses and Availability.</p>}
     </PortalData>
   </>;

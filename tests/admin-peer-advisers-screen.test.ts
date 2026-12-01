@@ -84,8 +84,8 @@ describe("listPeerAdviserApprovals", () => {
           { id: "una", name: "Una Cruz", email: "una@example.test" },
         ],
         advisers: [
-          { id: "ana", name: "Ana Reyes", email: "ana@example.test", campusId: "intramuros", officerPosition: null, officerOrder: null },
-          { id: "ren", name: "Ren Mendoza", email: "ren@example.test", campusId: "makati", officerPosition: "Coordinator", officerOrder: 1 },
+          { id: "ana", name: "Ana Reyes", email: "ana@example.test", campusId: "intramuros", officerPosition: null, officerOrder: null, studentAssistant: false },
+          { id: "ren", name: "Ren Mendoza", email: "ren@example.test", campusId: "makati", officerPosition: "Coordinator", officerOrder: 1, studentAssistant: false },
         ],
         courses: [{ code: "CS210", title: "Data Structures" }, { code: "MATH146", title: "Calculus 1" }],
       },

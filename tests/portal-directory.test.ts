@@ -92,12 +92,12 @@ describe("GET /api/portal/directory", () => {
     await signIn("amy");
     const { directory: entries } = await (await getDirectory()).json() as { directory: { userId: string }[] };
     expect(entries).toEqual([
-      { userId: "pres", name: "pres display", officerPosition: "President", photoUrl: null, profileUrl: "/id/pres-slug" },
-      { userId: "vp", name: "Vic Officer", officerPosition: "Vice President", photoUrl: null, profileUrl: null },
-      { userId: "amy", name: "Amy NoProfile", officerPosition: null, photoUrl: null, profileUrl: null },
-      { userId: "bea", name: "bea Draft", officerPosition: null, photoUrl: null, profileUrl: null },
-      { userId: "cal", name: "Cal Suspended", officerPosition: null, photoUrl: null, profileUrl: null },
-      { userId: "zed", name: "zed display", officerPosition: null, photoUrl: "/media/img/zed/avatar/a.webp", profileUrl: "/id/zed-slug" },
+      { userId: "pres", name: "pres display", studentAssistant: false, officerPosition: "President", photoUrl: null, profileUrl: "/id/pres-slug" },
+      { userId: "vp", name: "Vic Officer", studentAssistant: false, officerPosition: "Vice President", photoUrl: null, profileUrl: null },
+      { userId: "amy", name: "Amy NoProfile", studentAssistant: false, officerPosition: null, photoUrl: null, profileUrl: null },
+      { userId: "bea", name: "bea Draft", studentAssistant: false, officerPosition: null, photoUrl: null, profileUrl: null },
+      { userId: "cal", name: "Cal Suspended", studentAssistant: false, officerPosition: null, photoUrl: null, profileUrl: null },
+      { userId: "zed", name: "zed display", studentAssistant: false, officerPosition: null, photoUrl: "/media/img/zed/avatar/a.webp", profileUrl: "/id/zed-slug" },
     ]);
     expect(entries.map((entry) => entry.userId)).not.toContain("una");
     expect(entries.map((entry) => entry.userId)).not.toContain("admin");

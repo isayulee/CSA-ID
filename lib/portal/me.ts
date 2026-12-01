@@ -27,13 +27,13 @@ const own = (actor: PortalActor) => eq(peerAdvisers.userId, actor.user.id);
 export async function getMySettings(db: PortalDb, actor: PortalActor): Promise<PortalResult> {
   const userId = actor.user.id;
   const [[row], taught, slots] = await Promise.all([
-    db.select({ campusId: peerAdvisers.campusId, courseCategories: peerAdvisers.courseCategories }).from(peerAdvisers).where(own(actor)).limit(1),
+    db.select({ campusId: peerAdvisers.campusId, studentAssistant: peerAdvisers.studentAssistant, courseCategories: peerAdvisers.courseCategories }).from(peerAdvisers).where(own(actor)).limit(1),
     db.select({ code: peerAdviserCourses.courseCode }).from(peerAdviserCourses).where(eq(peerAdviserCourses.userId, userId)).orderBy(asc(peerAdviserCourses.courseCode)),
     db.select({ weekday: peerAdviserAvailability.weekday, hour: peerAdviserAvailability.hour }).from(peerAdviserAvailability)
       .where(eq(peerAdviserAvailability.userId, userId)).orderBy(asc(peerAdviserAvailability.weekday), asc(peerAdviserAvailability.hour)),
   ]);
   if (!row) return { status: 200, body: { peerAdviser: null } };
-  return { status: 200, body: { peerAdviser: { campusId: row.campusId, courseCategories: row.courseCategories, courseCodes: taught.map((c) => c.code), availability: slots } } };
+  return { status: 200, body: { peerAdviser: { campusId: row.campusId, studentAssistant: row.studentAssistant, courseCategories: row.courseCategories, courseCodes: taught.map((c) => c.code), availability: slots } } };
 }
 
 export async function saveMyCampus(db: PortalDb, actor: PortalActor, raw: unknown): Promise<PortalResult> {
