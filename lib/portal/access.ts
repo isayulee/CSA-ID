@@ -99,7 +99,11 @@ export function runPortalMutation(
  * routes, a User who is not on the allowlist gets the signed-out 401 and their
  * body is never parsed; the action checks the allowlist again itself.
  */
-export function runPortalAdminAction(request: Request, action: (deps: PortalAdminDeps, actor: Actor, raw: unknown) => Promise<PortalResult>) {
+export function runPortalAdminAction(
+  request: Request,
+  action: (deps: PortalAdminDeps, actor: Actor, raw: unknown) => Promise<PortalResult>,
+  { maxBytes = 4096 }: { maxBytes?: number } = {},
+) {
   return runMutation(request, getCurrentAdministrator, (account, raw) =>
-    action({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, account.user, raw), { maxBytes: 4096 });
+    action({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, account.user, raw), { maxBytes });
 }

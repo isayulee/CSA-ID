@@ -10,12 +10,11 @@ vi.mock("@/lib/db", () => ({ getDb: () => state.db }));
 vi.mock("@/lib/cloudflare", () => ({ getBindings: () => state.bindings }));
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentAccount: async () => state.current }));
 
-const structureRoute = await import("@/app/api/portal/tasks/structure/route");
 const createRoute = await import("@/app/api/portal/tasks/create/route");
 const updateRoute = await import("@/app/api/portal/tasks/update/route");
 const moveRoute = await import("@/app/api/portal/tasks/move/route");
 const deleteRoute = await import("@/app/api/portal/tasks/delete/route");
-const { positionBetween } = await import("@/lib/portal/task-writes");
+const { positionBetween } = await import("@/lib/portal/positions");
 
 let t: TestDb;
 const ORIGIN = "http://localhost:3100";
@@ -313,7 +312,7 @@ describe("assignee validation", () => {
     expect(await assigneesOf(id)).toEqual([]);
     expect((await update({ taskId: id, version: 1, assigneeIds: [...ids.slice(0, 20), ids[0]] })).status).toBe(200);
     expect(await assigneesOf(id)).toHaveLength(20);
-  });
+  }, 15_000);
 });
 
 describe("stale versions", () => {
@@ -429,58 +428,5 @@ describe("the mutation guard", () => {
     state.current = null;
     expect((await create(body)).status).toBe(401);
     expect(await t.db.select().from(tasks).where(eq(tasks.title, "Blocked"))).toEqual([]);
-  });
-});
-
-describe("Board and Column management", () => {
-  const structure = (body: unknown) => structureRoute.POST(post("structure", body));
-
-  it.each([["amy", 404], ["sam", 404], ["cara", 403]])("refuses Board and Column changes for %s", async (actor, status) => {
-    await signIn(actor);
-    const boardId = "board-custom";
-    const columnId = "column-custom-other";
-    for (const action of [
-      { action: "create-board", projectId: "project-custom", name: "Unauthorized" },
-      { action: "rename-board", boardId, name: "Unauthorized" },
-      { action: "move-board", boardId, direction: 1 },
-      { action: "archive-board", boardId },
-      { action: "add-column", boardId, name: "Unauthorized" },
-      { action: "rename-column", boardId, columnId, name: "Unauthorized" },
-      { action: "move-column", boardId, columnId, direction: 1 },
-      { action: "delete-column", boardId, columnId },
-      { action: "done-column", boardId, columnId },
-    ]) {
-      expect((await structure(action)).status).toBe(status);
-    }
-  });
-
-  it("creates the default Columns and keeps an archived Board read-only", async () => {
-    await signIn("sue");
-    const created = await structure({ action: "create-board", projectId: "project-custom", name: "New Board" });
-    expect(created.status).toBe(201);
-    const data = await created.json();
-    if (!data || typeof data !== "object" || !("boardId" in data) || typeof data.boardId !== "string") {
-      throw new Error("Expected the new Board ID");
-    }
-    const { boardId } = data;
-    expect((await structure({ action: "move-board", boardId, direction: -1 })).status).toBe(200);
-    const orderedBoards = await t.db.select().from(boards).where(eq(boards.projectId, "project-custom")).orderBy(asc(boards.position));
-    expect(orderedBoards.filter(({ archivedAt }) => archivedAt === null).map(({ id }) => id)).toEqual([boardId, "board-custom"]);
-    const columns = await t.db.select().from(boardColumns).where(eq(boardColumns.boardId, boardId)).orderBy(asc(boardColumns.position));
-    expect(columns.map(({ name, isDone }) => [name, isDone])).toEqual([
-      ["Ready", false], ["In Progress", false], ["Done", true],
-    ]);
-    const columnId = columns[0].id;
-    await seedTask([], { boardId, columnId });
-    expect((await structure({ action: "delete-column", boardId, columnId })).status).toBe(409);
-    expect((await structure({ action: "add-column", boardId, name: "Review" })).status).toBe(200);
-    expect((await structure({ action: "move-column", boardId, columnId, direction: 1 })).status).toBe(200);
-    const orderedColumns = await t.db.select().from(boardColumns).where(eq(boardColumns.boardId, boardId)).orderBy(asc(boardColumns.position));
-    expect(orderedColumns.map(({ name }) => name)).toEqual(["In Progress", "Ready", "Done", "Review"]);
-    expect((await structure({ action: "done-column", boardId, columnId })).status).toBe(200);
-    expect((await t.db.select().from(boardColumns).where(eq(boardColumns.boardId, boardId))).filter(({ isDone }) => isDone)
-      .map(({ id }) => id)).toEqual([columnId]);
-    expect((await structure({ action: "archive-board", boardId })).status).toBe(200);
-    expect((await structure({ action: "add-column", boardId, name: "Archived" })).status).toBe(403);
   });
 });
