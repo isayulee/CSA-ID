@@ -51,7 +51,7 @@ type ApprovalsUser = { id: string; name: string; email: string };
 export type PeerAdviserApprovals = {
   /** Every User who isn't a Peer Adviser yet. */
   unapprovedUsers: ApprovalsUser[];
-  advisers: (ApprovalsUser & { campusId: string; officerPosition: string | null; officerOrder: number | null })[];
+  advisers: (ApprovalsUser & { campusId: string; officerPosition: string | null; officerOrder: number | null; studentAssistant: boolean })[];
   campuses: { id: string; name: string }[];
   /** The shared Course list, for editing, merging and deleting Courses. */
   courses: { code: string; title: string }[];
@@ -66,7 +66,7 @@ export async function listPeerAdviserApprovals({ db, adminSubs }: PortalAdminDep
     db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(caseless(campuses.name)),
     db.select(person).from(users).leftJoin(peerAdvisers, eq(peerAdvisers.userId, users.id))
       .where(isNull(peerAdvisers.userId)).orderBy(caseless(users.name), users.email),
-    db.select({ ...person, campusId: peerAdvisers.campusId, officerPosition: peerAdvisers.officerPosition, officerOrder: peerAdvisers.officerOrder })
+    db.select({ ...person, campusId: peerAdvisers.campusId, officerPosition: peerAdvisers.officerPosition, officerOrder: peerAdvisers.officerOrder, studentAssistant: peerAdvisers.studentAssistant })
       .from(peerAdvisers).innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(caseless(users.name), users.email),
     db.select({ code: courses.code, title: courses.title }).from(courses).orderBy(asc(courses.code)),
   ]);

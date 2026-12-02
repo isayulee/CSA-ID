@@ -11,7 +11,7 @@ type Course = Approvals["courses"][number];
 
 const FAILED = "The change could not be saved. Try again.";
 
-type AdminAction = `peer-advisers/${"approve" | "revoke" | "campus" | "officer"}` | `courses/${"update" | "merge" | "delete"}` | "campuses";
+type AdminAction = `peer-advisers/${"approve" | "revoke" | "campus" | "officer" | "student-assistant"}` | `courses/${"update" | "merge" | "delete"}` | "campuses";
 
 /** Posts one Administrator action; throws with the server's message when it fails. */
 async function post(action: AdminAction, body: object) {
@@ -32,6 +32,7 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses, cour
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [removingAssistant, setRemovingAssistant] = useState<string | null>(null);
   const [merge, setMerge] = useState({ from: "", into: "" });
   // A choice whose Course is gone after a refresh falls back to "Choose", never to whichever Course is listed first.
   const listed = (code: string) => (courses.some((course) => course.code === code) ? code : "");
@@ -67,10 +68,20 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses, cour
   function update(event: FormEvent<HTMLFormElement>, adviser: ApprovedPeerAdviser) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const revoke = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "revoke";
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
     setNotice("");
     setError("");
-    if (revoke) {
+    if (action === "remove-assistant") {
+      const reason = String(fields.get("assistantReason") ?? "").trim();
+      if (!reason) { setError("Give a reason before removing Student Assistant access."); return; }
+      void submit(async () => {
+        await post("peer-advisers/student-assistant", { userId: adviser.id, studentAssistant: false, reason });
+        setRemovingAssistant(null);
+        return `Removed Student Assistant access for ${adviser.name}.`;
+      });
+      return;
+    }
+    if (action === "revoke") {
       const reason = String(fields.get("reason") ?? "").trim();
       if (!reason) { setError("Give a reason before revoking approval."); return; }
       void submit(async () => {
@@ -195,6 +206,26 @@ export function PeerAdviserApprovals({ unapprovedUsers, advisers, campuses, cour
             <label className={styles.field}>Directory order<input name="order" type="number" min={1} max={99} defaultValue={adviser.officerOrder ?? ""} /></label>
           </div>
           <div><button className={styles.button} value="save" disabled={campuses.length === 0}>Save changes</button></div>
+          <div className={styles.stack}>
+            <div><button type="button" role="switch" aria-checked={adviser.studentAssistant}
+              aria-label={`Student Assistant for ${adviser.name}`} className={styles.secondary}
+              onClick={() => {
+                if (adviser.studentAssistant) { setRemovingAssistant(adviser.id); return; }
+                void submit(async () => {
+                  await post("peer-advisers/student-assistant", { userId: adviser.id, studentAssistant: true });
+                  return `Granted Student Assistant access to ${adviser.name}.`;
+                });
+              }}>Student Assistant <strong>{adviser.studentAssistant ? "On" : "Off"}</strong></button></div>
+            {removingAssistant === adviser.id && <div className={styles.stack}>
+              <label className={styles.field}>Reason for removing Student Assistant access
+                <input name="assistantReason" maxLength={1000} />
+              </label>
+              <div className={styles.flex}>
+                <button className={styles.button} value="remove-assistant" formNoValidate>Remove Student Assistant access</button>
+                <button type="button" className={styles.secondary} onClick={() => setRemovingAssistant(null)}>Cancel</button>
+              </div>
+            </div>}
+          </div>
           <details><summary>Revoke approval</summary><div className={styles.stack}>
             <p id={`revoke-${adviser.id}`}>Revoking gives back {adviser.name}&apos;s pending and rescheduled Advising Requests, removes their courses taught and Availability, and takes them off every Project and Task.</p>
             <label className={styles.field}>Reason for revocation<input name="reason" maxLength={1000} /></label>

@@ -7,6 +7,7 @@ import type { PortalDb, PortalResult } from "./access";
 export type DirectoryEntry = {
   userId: string;
   name: string;
+  studentAssistant: boolean;
   officerPosition: string | null;
   photoUrl: string | null;
   profileUrl: string | null;
@@ -21,6 +22,7 @@ async function listDirectory(db: PortalDb): Promise<DirectoryEntry[]> {
   const rows = await db.select({
     userId: peerAdvisers.userId,
     userName: users.name,
+    studentAssistant: peerAdvisers.studentAssistant,
     officerPosition: peerAdvisers.officerPosition,
     officerOrder: peerAdvisers.officerOrder,
     slug: publishedProfiles.slug,
@@ -35,6 +37,7 @@ async function listDirectory(db: PortalDb): Promise<DirectoryEntry[]> {
     entry: {
       userId: row.userId,
       name: (row.slug && row.displayName) || row.userName,
+      studentAssistant: row.studentAssistant,
       officerPosition: row.officerPosition,
       photoUrl: row.slug && row.avatarKey ? `/media/${row.avatarKey}` : null,
       profileUrl: row.slug ? `/id/${row.slug}` : null,

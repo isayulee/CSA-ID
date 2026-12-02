@@ -88,7 +88,7 @@ describe("a Peer Adviser's own Campus, courses taught and Availability", () => {
     expect((await myCampus.POST(post("/api/portal/me/campus", { campusId: "makati" }))).status).toBe(200);
     expect((await myCourses.POST(post("/api/portal/me/courses", { courseCodes: ["math 146", "CS210", "MATH146"] }))).status).toBe(200);
     expect((await myAvailability.POST(post("/api/portal/me/availability", { slots: [{ weekday: 1, hour: 8 }, { weekday: 6, hour: 16 }, { weekday: 1, hour: 8 }] }))).status).toBe(200);
-    expect(await (await me.GET(get("/api/portal/me"))).json()).toEqual({ peerAdviser: { campusId: "makati", courseCategories: [], courseCodes: ["CS210", "MATH146"], availability: [{ weekday: 1, hour: 8 }, { weekday: 6, hour: 16 }] } });
+    expect(await (await me.GET(get("/api/portal/me"))).json()).toEqual({ peerAdviser: { campusId: "makati", studentAssistant: false, courseCategories: [], courseCodes: ["CS210", "MATH146"], availability: [{ weekday: 1, hour: 8 }, { weekday: 6, hour: 16 }] } });
   });
 
   it("saves only the three Course categories for the signed-in Peer Adviser", async () => {

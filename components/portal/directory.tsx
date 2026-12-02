@@ -22,6 +22,7 @@ function DirectoryGroup({ title, entries }: { title: string; entries: DirectoryE
           )}
           <div>
             <h3>{entry.profileUrl ? <Link href={entry.profileUrl}>{entry.name}</Link> : entry.name}</h3>
+            {entry.studentAssistant && <small>Student Assistant</small>}
             {entry.officerPosition && <small>{entry.officerPosition}</small>}
           </div>
         </div>
