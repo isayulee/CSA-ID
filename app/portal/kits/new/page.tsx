@@ -1,7 +1,19 @@
-import { notFound } from "next/navigation";
-import { AdviserDesk } from "@/components/portal/adviser-desk";
+import { asc } from "drizzle-orm";
+import { KitDraftForm } from "@/components/portal/kit-draft";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { getDb } from "@/lib/db";
+import { courses } from "@/lib/db/schema";
+import { requirePeerAdviserPage } from "@/lib/portal/access";
 
-export default function NewTeachingKitPreviewPage() {
-  if (process.env.NODE_ENV !== "development") notFound();
-  return <AdviserDesk area="kits" kitId="new" editKit />;
+export const metadata = { title: "New Kit Draft", robots: { index: false, follow: false } };
+
+export default async function NewKitDraftPage() {
+  await requirePeerAdviserPage();
+  const choices = await getDb().select({ code: courses.code, title: courses.title }).from(courses).orderBy(asc(courses.code)).catch(() => null);
+  return <PortalShell area="kits" preview={false} showTasks>
+    {choices ? <>
+      {!choices.length && <p role="status">No Courses are available for a Kit Draft.</p>}
+      <KitDraftForm courses={choices} />
+    </> : <><h1>New Kit Draft</h1><p role="alert">Could not load Courses. Reload to try again.</p></>}
+  </PortalShell>;
 }
