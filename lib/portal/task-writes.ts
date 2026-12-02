@@ -5,11 +5,11 @@ import { z } from "zod";
 import { boardColumns, boards, peerAdvisers, projectMembers, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { portalFail, type PortalActor, type PortalDb, type PortalResult } from "./access";
 import { firstIssue, isoDate } from "./input";
-import { boardContext, isMember, type ProjectAccess, type TaskView } from "./tasks";
+import { POSITION_GAP, positionBetween } from "./positions";
+import { isMember, projectAccess, type ProjectAccess, type TaskView } from "./tasks";
 
 // The write path of the Tasks board (§15.2, §15.4, §15.5): creating, editing, assigning, moving and deleting Tasks.
 
-const POSITION_GAP = 1024;
 const MAX_ASSIGNEES = 20;
 
 const id = z.string().min(1).max(64);
@@ -38,7 +38,15 @@ const BAD_ASSIGNEES = portalFail(400, "Assign Peer Advisers who are members of t
 
 const now = () => Math.floor(Date.now() / 1000);
 
-type Context = { board: typeof boards.$inferSelect; access: ProjectAccess };
+export type BoardContext = { board: typeof boards.$inferSelect; access: ProjectAccess };
+
+/** Board then Project access, from the Session's User only. Null answers a missing Board and a hidden one alike. */
+export async function boardContext(db: PortalDb, actor: PortalActor, boardId: string): Promise<BoardContext | null> {
+  const [board] = await db.select().from(boards).where(eq(boards.id, boardId)).limit(1);
+  if (!board) return null;
+  const access = await projectAccess(db, actor, board.projectId);
+  return access ? { board, access } : null;
+}
 
 async function taskContext(db: PortalDb, actor: PortalActor, taskId: string) {
   const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId)).limit(1);
@@ -48,7 +56,7 @@ async function taskContext(db: PortalDb, actor: PortalActor, taskId: string) {
 }
 
 /** The one write gate: archived Boards and Projects are read-only, and everything but a move needs `manage`. */
-function writeGate({ board, access }: Context, needsManage: boolean): PortalResult | null {
+function writeGate({ board, access }: BoardContext, needsManage: boolean): PortalResult | null {
   if (board.archivedAt !== null || access.project.archivedAt !== null) return ARCHIVED;
   return needsManage && !access.manage ? MANAGE_ONLY : null;
 }
@@ -88,17 +96,6 @@ async function writtenTask(db: PortalDb, taskId: string, status = 200): Promise<
   if (!row) return NOT_FOUND;
   const task: WrittenTask = { ...row, assignees };
   return { status, body: { task } };
-}
-
-/**
- * The position for a Task dropped between two neighbours, `null` at either end of a Column. Null comes back
- * when no integer fits between them, which tells the caller to renumber the Column first.
- */
-export function positionBetween(previous: number | null, next: number | null): number | null {
-  if (previous === null && next === null) return POSITION_GAP;
-  if (previous === null) return next! - POSITION_GAP;
-  if (next === null) return previous + POSITION_GAP;
-  return next - previous < 2 ? null : previous + Math.floor((next - previous) / 2);
 }
 
 /**

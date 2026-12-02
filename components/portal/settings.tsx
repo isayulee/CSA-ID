@@ -105,7 +105,7 @@ export function Settings() {
     <header className={styles.pageHeading}><h1>Settings</h1></header>
     <PortalData label="Settings" load={loadSettings}>
       {({ peerAdviser, ...choices }) => peerAdviser
-        ? <>{peerAdviser.studentAssistant && <p>Student Assistant</p>}<SettingsPanels peerAdviser={peerAdviser} {...choices} /></>
+        ? <>{peerAdviser.studentAssistant && <p className={styles.badge}>Student Assistant</p>}<SettingsPanels peerAdviser={peerAdviser} {...choices} /></>
         : <p role="status">Peer Adviser approval is required to save Campus, Courses and Availability.</p>}
     </PortalData>
   </>;
