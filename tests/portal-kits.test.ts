@@ -39,7 +39,7 @@ const signIn = async (id: string) => {
 };
 
 type Item = { kind: "pdf"; label: string; fileId: string } | { kind: "drive" | "youtube"; label: string; url: string };
-const draft = (overrides: Partial<{ courseCode: string; academicYear: number; term: number; title: string; body: string; items: Item[]; baseVersionId: string | null }> = {}) =>
+const draft = (overrides: Partial<{ courseCode: string; academicYear: number; term: number; title: string; body: string; items: Item[]; baseVersionId: string | null; pendingVersionId: string }> = {}) =>
   ({ courseCode: "MATH146", academicYear: 2026, term: 1, title: "Limits", body: "# Limits", items: [], ...overrides });
 async function saveDraft(body: unknown) {
   const response = await draftRoute.POST(post("/api/portal/kit-drafts", body));
@@ -151,6 +151,8 @@ describe("Kit Drafts", () => {
 
     await signIn("ben");
     expect((await readKit(json.kitId)).status).toBe(404);
+    const { default: edit } = await import("@/app/portal/kits/[id]/edit/page");
+    await expect(edit(params(json.kitId))).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     const { default: page } = await import("@/app/portal/kits/[id]/page");
     await expect(page(params(json.kitId))).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     expect(await (await kitsRoute.GET(get("/api/portal/kits"))).json()).toEqual({ kits: [], myDrafts: [] });
@@ -162,13 +164,14 @@ describe("Kit Drafts", () => {
   it("lets the author edit their pending draft in place, and a second author proposing the same kit shares its kit row", async () => {
     await signIn("ana");
     const first = await saveDraft(draft());
-    const edited = await saveDraft(draft({ title: "Limits, revised", items: [{ kind: "drive", label: "Notes", url: "https://drive.google.com/file/d/x" }] }));
+    const edited = await saveDraft(draft({ title: "Limits, revised", pendingVersionId: first.json.versionId, items: [{ kind: "drive", label: "Notes", url: "https://drive.google.com/file/d/x" }] }));
     expect(edited.json).toEqual({ ok: true, kitId: first.json.kitId, versionId: first.json.versionId });
     const [version] = await t.db.select().from(kitVersions).where(eq(kitVersions.id, first.json.versionId));
     expect(version.title).toBe("Limits, revised");
     expect(await t.db.select({ label: kitItems.label }).from(kitItems)).toEqual([{ label: "Notes" }]);
 
     await signIn("ben");
+    expect((await saveDraft(draft({ pendingVersionId: first.json.versionId }))).status).toBe(409);
     const other = await saveDraft(draft({ title: "Ben's limits" }));
     expect(other.json.kitId).toBe(first.json.kitId);
     expect(other.json.versionId).not.toBe(first.json.versionId);
@@ -176,6 +179,32 @@ describe("Kit Drafts", () => {
     // Ben's save never touched Ana's draft.
     const [anas] = await t.db.select().from(kitVersions).where(eq(kitVersions.id, first.json.versionId));
     expect(anas).toMatchObject({ title: "Limits, revised", authorUserId: "ana", status: "pending" });
+  });
+
+  it("returns 404 for a missing Teaching Kit and 409 for a reviewed Kit Draft", async () => {
+    await signIn("ana");
+    const missing = await saveDraft(draft({ pendingVersionId: "missing-version" }));
+    expect(missing).toMatchObject({ status: 404, json: { error: "Teaching Kit not found" } });
+
+    const saved = await saveDraft(draft());
+    await signIn("admin");
+    expect((await approve(saved.json.versionId)).status).toBe(200);
+    await signIn("ana");
+    const reviewed = await saveDraft(draft({ pendingVersionId: saved.json.versionId }));
+    expect(reviewed).toMatchObject({ status: 409, json: { error: "This Kit Draft has already been reviewed" } });
+  });
+
+  it("removes an unreferenced PDF from D1 and KV when its author removes it from a pending Kit Draft", async () => {
+    await signIn("ana");
+    const { json: { fileId } } = await upload(pdf(100));
+    const [file] = await t.db.select().from(kitFiles).where(eq(kitFiles.id, fileId));
+    const saved = await saveDraft(draft({ items: [{ kind: "pdf", label: "Worksheet", fileId }] }));
+    expect(saved.status).toBe(200);
+    expect(await kv.get(file.kvKey, "arrayBuffer")).toBeInstanceOf(ArrayBuffer);
+
+    expect((await saveDraft(draft({ pendingVersionId: saved.json.versionId }))).status).toBe(200);
+    expect(await t.db.select().from(kitFiles).where(eq(kitFiles.id, fileId))).toEqual([]);
+    expect(await kv.get(file.kvKey, "arrayBuffer")).toBeNull();
   });
 
   it("accepts Drive and YouTube links only from the allowed hosts", async () => {
