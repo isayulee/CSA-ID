@@ -181,6 +181,32 @@ describe("Kit Drafts", () => {
     expect(anas).toMatchObject({ title: "Limits, revised", authorUserId: "ana", status: "pending" });
   });
 
+  it("returns 404 for a missing Teaching Kit and 409 for a reviewed Kit Draft", async () => {
+    await signIn("ana");
+    const missing = await saveDraft(draft({ pendingVersionId: "missing-version" }));
+    expect(missing).toMatchObject({ status: 404, json: { error: "Teaching Kit not found" } });
+
+    const saved = await saveDraft(draft());
+    await signIn("admin");
+    expect((await approve(saved.json.versionId)).status).toBe(200);
+    await signIn("ana");
+    const reviewed = await saveDraft(draft({ pendingVersionId: saved.json.versionId }));
+    expect(reviewed).toMatchObject({ status: 409, json: { error: "This Kit Draft has already been reviewed" } });
+  });
+
+  it("removes an unreferenced PDF from D1 and KV when its author removes it from a pending Kit Draft", async () => {
+    await signIn("ana");
+    const { json: { fileId } } = await upload(pdf(100));
+    const [file] = await t.db.select().from(kitFiles).where(eq(kitFiles.id, fileId));
+    const saved = await saveDraft(draft({ items: [{ kind: "pdf", label: "Worksheet", fileId }] }));
+    expect(saved.status).toBe(200);
+    expect(await kv.get(file.kvKey, "arrayBuffer")).toBeInstanceOf(ArrayBuffer);
+
+    expect((await saveDraft(draft({ pendingVersionId: saved.json.versionId }))).status).toBe(200);
+    expect(await t.db.select().from(kitFiles).where(eq(kitFiles.id, fileId))).toEqual([]);
+    expect(await kv.get(file.kvKey, "arrayBuffer")).toBeNull();
+  });
+
   it("accepts Drive and YouTube links only from the allowed hosts", async () => {
     await signIn("ana");
     for (const url of ["https://docs.google.com/document/d/x", "https://youtu.be/abc", "https://drive.google.com/drive/folders/x"]) {
