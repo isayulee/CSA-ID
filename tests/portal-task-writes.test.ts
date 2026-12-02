@@ -14,7 +14,7 @@ const createRoute = await import("@/app/api/portal/tasks/create/route");
 const updateRoute = await import("@/app/api/portal/tasks/update/route");
 const moveRoute = await import("@/app/api/portal/tasks/move/route");
 const deleteRoute = await import("@/app/api/portal/tasks/delete/route");
-const { positionBetween } = await import("@/lib/portal/task-writes");
+const { positionBetween } = await import("@/lib/portal/positions");
 
 let t: TestDb;
 const ORIGIN = "http://localhost:3100";

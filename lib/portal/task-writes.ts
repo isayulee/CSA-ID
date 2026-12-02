@@ -5,11 +5,11 @@ import { z } from "zod";
 import { boardColumns, boards, peerAdvisers, projectMembers, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { portalFail, type PortalActor, type PortalDb, type PortalResult } from "./access";
 import { firstIssue, isoDate } from "./input";
+import { POSITION_GAP, positionBetween } from "./positions";
 import { isMember, projectAccess, type ProjectAccess, type TaskView } from "./tasks";
 
 // The write path of the Tasks board (§15.2, §15.4, §15.5): creating, editing, assigning, moving and deleting Tasks.
 
-export const POSITION_GAP = 1024;
 const MAX_ASSIGNEES = 20;
 
 const id = z.string().min(1).max(64);
@@ -96,17 +96,6 @@ async function writtenTask(db: PortalDb, taskId: string, status = 200): Promise<
   if (!row) return NOT_FOUND;
   const task: WrittenTask = { ...row, assignees };
   return { status, body: { task } };
-}
-
-/**
- * The position for a Task dropped between two neighbours, `null` at either end of a Column. Null comes back
- * when no integer fits between them, which tells the caller to renumber the Column first.
- */
-export function positionBetween(previous: number | null, next: number | null): number | null {
-  if (previous === null && next === null) return POSITION_GAP;
-  if (previous === null) return next! - POSITION_GAP;
-  if (next === null) return previous + POSITION_GAP;
-  return next - previous < 2 ? null : previous + Math.floor((next - previous) / 2);
 }
 
 /**

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { boardColumns, boards, tasks } from "@/lib/db/schema";
 import { portalFail, type PortalActor, type PortalDb, type PortalResult } from "./access";
 import { firstIssue } from "./input";
-import { boardContext, POSITION_GAP, positionBetween, type BoardContext } from "./task-writes";
+import { boardContext, type BoardContext } from "./task-writes";
+import { POSITION_GAP, positionBetween } from "./positions";
 import { projectAccess, readBoard, readProject } from "./tasks";
 
 // The Board and Column writes of the Tasks board (§15.2, §15.3, §15.5): SAs and Administrators create, rename,

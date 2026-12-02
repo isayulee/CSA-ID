@@ -7,6 +7,7 @@ import { adminAuditLog, advisingRequests, campuses, courses, peerAdviserCourses,
 import { portalFail, type PortalActor, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { auditColumns } from "./audit";
 import { constraintFailed } from "./batch";
+import { firstIssue } from "./input";
 
 /** Uppercased with spaces removed: "math 146" is MATH146. Suffixes such as -0 or L stay, because CHM11-3 and CHM11-3L differ. */
 export function normalizeCourseCode(raw: string) {
@@ -31,7 +32,6 @@ const addCampusInput = z.object({
 
 const UNAUTHORIZED = portalFail(401, "Unauthorized");
 const COURSE_NOT_FOUND = portalFail(404, "Course not found");
-const firstIssue = (error: z.ZodError) => error.issues[0]?.message ?? "Invalid request";
 
 /** The shared Course list, every Campus included. */
 export async function listCourses(db: PortalDb): Promise<PortalResult> {
