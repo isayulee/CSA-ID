@@ -8,6 +8,7 @@ import { PortalOverviewErrorBoundary } from "@/components/portal/portal-overview
 import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
 import { getDb } from "@/lib/db";
+import { loadProjectManagement } from "@/lib/portal/project-admin";
 import { requirePeerAdviserPage } from "@/lib/portal/access";
 import { loadScheduler } from "@/lib/portal/advising-requests";
 import { listProjects, loadBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
@@ -60,8 +61,12 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
     const db = getDb();
 
     if (!itemId) {
+      const [projects, projectManagement] = await Promise.all([
+        listProjects(db, actor),
+        loadProjectManagement(db, actor),
+      ]);
       return <PortalShell area="tasks" preview={false} showTasks>
-        <TasksProjects projects={await listProjects(db, actor)} />
+        <TasksProjects projects={projects} projectManagement={projectManagement} />
       </PortalShell>;
     }
 
