@@ -27,7 +27,7 @@ async function RequestManager({ query }: { query: SchedulerQuery }) {
 
 export default async function PortalPage({ params, searchParams }: PortalPageProps) {
   const { screen = [] } = await params;
-  const [area, itemId, action] = screen;
+  const [area, itemId] = screen;
   if (!area) {
     const actor = await requirePeerAdviserPage();
     return <PortalShell area="home" preview={false} showTasks>
@@ -71,9 +71,6 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
 
   if (process.env.NODE_ENV !== "development") notFound();
   if (area === "preview" && screen.length === 1) return <AdviserDesk area="home" />;
-  if (area === "kits" && screen.length === 3 && action === "edit" && itemId !== "new") {
-    return <AdviserDesk area="kits" kitId={itemId} editKit />;
-  }
   if (area === "tasks-preview" && screen.length <= 2) {
     if (itemId && !["peer-advisers", "officers", "student-assistants"].includes(itemId)) notFound();
     const { view, task, role } = await searchParams;
