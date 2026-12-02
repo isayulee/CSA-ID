@@ -108,7 +108,7 @@ export type MyTask = {
  * and that the viewer can still reach. Sorted by due date with undated Tasks last; overdue when due before
  * today's date in Asia/Manila.
  */
-async function listMyTasks(db: PortalDb, actor: PortalActor): Promise<MyTask[]> {
+export async function listMyTasks(db: PortalDb, actor: PortalActor): Promise<MyTask[]> {
   const reachable = new Set((await reachableProjects(db, actor)).map(({ project }) => project.id));
   if (reachable.size === 0) return [];
   // Reach is filtered here, not in SQL: an Administrator reaches every Project, and D1 binds at most

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
 import { advisingRequests, kitVersions, peerAdviserCourses, teachingKits } from "@/lib/db/schema";
 import type { PortalActor, PortalDb } from "@/lib/portal/access";
-import { listProjects } from "@/lib/portal/tasks";
+import { listMyTasks } from "@/lib/portal/tasks";
 import { AdviserDeskGreeting } from "./adviser-desk-chrome";
 import { statuses } from "./model";
 import styles from "./adviser-desk.module.css";
@@ -17,7 +17,7 @@ export function PortalOverviewLoading({ name }: { name: string }) {
 }
 
 export async function PortalOverview({ db, actor }: { db: PortalDb; actor: PortalActor }) {
-  const [kits, projects, requests] = await Promise.all([
+  const [kits, tasks, requests] = await Promise.all([
     db.select({ id: teachingKits.id, title: kitVersions.title, course: teachingKits.courseCode })
       .from(peerAdviserCourses)
       .innerJoin(teachingKits, eq(teachingKits.courseCode, peerAdviserCourses.courseCode))
@@ -25,7 +25,7 @@ export async function PortalOverview({ db, actor }: { db: PortalDb; actor: Porta
       .where(and(eq(peerAdviserCourses.userId, actor.user.id), eq(kitVersions.status, "approved")))
       .orderBy(desc(teachingKits.academicYear), desc(teachingKits.term), asc(teachingKits.id))
       .limit(5),
-    listProjects(db, actor),
+    listMyTasks(db, actor),
     db.select({
       id: advisingRequests.id, topic: advisingRequests.topic, course: advisingRequests.courseText,
       code: advisingRequests.courseCode, date: advisingRequests.scheduledOn, status: advisingRequests.status,
@@ -69,12 +69,21 @@ export async function PortalOverview({ db, actor }: { db: PortalDb; actor: Porta
       </section>
       <section aria-labelledby="overview-tasks">
         <div className={styles.sectionTitle}>
-          <h2 id="overview-tasks">Tasks</h2>
+          <h2 id="overview-tasks">My Tasks</h2>
           <Link href="/portal/tasks">Open Tasks</Link>
         </div>
-        {projects.length
-          ? <p>{projects.length} {projects.length === 1 ? "project" : "projects"} available.</p>
-          : <p>No projects available yet.</p>}
+        {tasks.length ? <ol className={`${styles.kitList} ${styles.overviewTasks}`}>
+          {tasks.map(({ id, title, dueOn, overdue, project, board }) => <li key={id}>
+            <Link className={styles.overviewKitLink} href={`/portal/tasks/${encodeURIComponent(board.id)}`}>
+              <strong>{title}</strong>
+              <small>{project.name} · {board.name}</small>
+              <small>{dueOn ? <>
+                {overdue && <span className={styles.overdue}>Overdue · </span>}
+                Due <time dateTime={dueOn}>{dueOn}</time>
+              </> : "No due date"}</small>
+            </Link>
+          </li>)}
+        </ol> : <p>No open Tasks assigned to you.</p>}
       </section>
     </div>
   </>;
