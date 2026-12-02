@@ -55,8 +55,10 @@
 .desk h1 { font-size: clamp(36px, 5vw, 62px); font-weight: 660; overflow-wrap: anywhere; }
 .desk h2 { font-size: clamp(20px, 2.4vw, 26px); font-weight: 650; }
 .desk h3 { font-size: 18px; }
-.desk a { color: inherit; text-underline-offset: .22em; }
-.desk button { color: inherit; }
+:where(.desk) a { color: inherit; text-underline-offset: .22em; }
+:where(.desk) button { color: inherit; }
+.desk :global(.button) { background: var(--button); border-color: var(--button); color: white; }
+.desk :global(.button):not(:disabled):hover { background: var(--button-hover); }
 .desk :where(button, a[href], [role="button"], input[type="button"], input[type="submit"], summary) {
   transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out,
     filter 150ms ease-out;
@@ -402,7 +404,7 @@
 }
 .save { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .save span, .metadata, .empty { color: var(--muted); }
-.desk .primary { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--button); color: #fff8f2; font-weight: 650; cursor: pointer; }
+.desk .primary { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--button); color: white; font-weight: 650; cursor: pointer; }
 .desk .primary:hover { filter: brightness(.88); }
 .desk .textLink, .desk .back { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 42px; border: 0; padding: 0; background: none; text-decoration: underline; cursor: pointer; white-space: normal; }
 .desk .back { margin-bottom: 13px; }
