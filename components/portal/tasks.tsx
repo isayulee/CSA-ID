@@ -325,11 +325,14 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
             <button disabled={busy || index === columns.length - 1} onClick={() => moveColumn(index, 1)}>Move Column right</button>
             {!column.isDone && <>
               <button disabled={busy} onClick={() => change("columns/done", { columnId: column.id })}>Mark as Done Column</button>
-              <button disabled={busy} onClick={() => {
+              <button disabled={busy || column.tasks.length > 0} onClick={() => {
                 if (window.confirm("Delete this Column?")) void change("columns/delete", { columnId: column.id });
               }}>Delete Column</button>
             </>}
           </div>
+          {!column.isDone && column.tasks.length > 0 && <p className={styles.columnHint}>
+            Move or delete the Tasks in this Column before deleting it.
+          </p>}
         </details>}
         {manage && <TaskForm assignees={assignees} busy={busy}
           submit={(fields) => change("create", { ...fields, boardId: board.id, columnId: column.id })} />}
