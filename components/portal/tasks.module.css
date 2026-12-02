@@ -210,6 +210,7 @@
   cursor: pointer;
   font-weight: 650;
 }
+.projectManagement .nameForm > label { flex-basis: 12rem; }
 .projectManagement .taskFields { margin-block-end: 8px; }
 .projectManagement .taskFields > button { justify-self: start; }
 .projectManagement [role="alert"] { color: var(--accent); }
