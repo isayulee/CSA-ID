@@ -490,6 +490,9 @@ a.resource, p.resource { padding: 12px; }
   text-decoration: none;
 }
 
+.overviewTasks { margin: 0; }
+.overdue { color: var(--accent); font-weight: 650; }
+
 .desk .overviewKitLink:hover {
   background: var(--soft);
 }
