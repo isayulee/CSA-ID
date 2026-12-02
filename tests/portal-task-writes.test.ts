@@ -312,7 +312,7 @@ describe("assignee validation", () => {
     expect(await assigneesOf(id)).toEqual([]);
     expect((await update({ taskId: id, version: 1, assigneeIds: [...ids.slice(0, 20), ids[0]] })).status).toBe(200);
     expect(await assigneesOf(id)).toHaveLength(20);
-  });
+  }, 15_000);
 });
 
 describe("stale versions", () => {

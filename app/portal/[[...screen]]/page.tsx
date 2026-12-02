@@ -1,68 +1,76 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { Scheduler, SchedulerLoading } from "@/components/portal/scheduler";
+import { SchedulerErrorBoundary } from "@/components/portal/scheduler-error";
+import { loadScheduler as loadRequestManager, type SchedulerQuery } from "@/lib/portal/scheduler";
+import { PortalOverview } from "@/components/portal/portal-overview";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
 import { getDb } from "@/lib/db";
 import { requirePeerAdviserPage } from "@/lib/portal/access";
-import { listProjects, loadBoard } from "@/lib/portal/tasks";
+import { loadScheduler } from "@/lib/portal/advising-requests";
+import { listProjects, loadBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { Scheduler, SchedulerLoading } from "@/components/portal/scheduler";
-import { SchedulerErrorBoundary } from "@/components/portal/scheduler-error";
-import { loadScheduler, type SchedulerQuery } from "@/lib/portal/scheduler";
-import { AdviserDesk } from "@/components/portal/adviser-desk";
+import { AdviserDesk, ReadOnlyScheduler } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
 
-const robots = { index: false, follow: false };
-
-export async function generateMetadata({ params }: Pick<PortalPageProps, "params">) {
-  const { screen = [] } = await params;
-  return { title: screen[0] === "scheduler" ? "Peer Advising Scheduler" : "Adviser Desk", robots };
-}
+export const metadata = { title: "Adviser Desk", robots: { index: false, follow: false } };
 
 type PortalPageProps = {
   params: Promise<{ screen?: string[] }>;
   searchParams: Promise<SchedulerQuery>;
 };
 
-async function LiveScheduler({ query }: { query: SchedulerQuery }) {
-  return <Scheduler data={await loadScheduler(query)} />;
+async function RequestManager({ query }: { query: SchedulerQuery }) {
+  return <Scheduler data={await loadRequestManager(query)} />;
 }
 
 export default async function PortalPage({ params, searchParams }: PortalPageProps) {
   const { screen = [] } = await params;
   const [area, itemId, action] = screen;
+  if (!area) {
+    const actor = await requirePeerAdviserPage();
+    return <PortalShell area="home" preview={false} showTasks>
+      <PortalOverview db={getDb()} actor={actor} />
+    </PortalShell>;
+  }
+  if (area === "scheduler" && screen.length === 1) {
+    const actor = await requirePeerAdviserPage();
+    const query = await searchParams;
+    const { request } = query;
+    if (query.manage === "1") return <PortalShell area="scheduler" preview={false} showTasks>
+      <Link href="/portal/scheduler">Sheet View</Link>
+      <SchedulerErrorBoundary>
+        <Suspense fallback={<SchedulerLoading />}><RequestManager query={query} /></Suspense>
+      </SchedulerErrorBoundary>
+    </PortalShell>;
+    const requestId = typeof request === "string" ? request : undefined;
+    return <PortalShell area="scheduler" preview={false} showTasks>
+      <Link href="/portal/scheduler?manage=1">Manage Advising Requests</Link>
+      <ReadOnlyScheduler key={requestId} {...await loadScheduler(getDb(), actor)} requestId={requestId} />
+    </PortalShell>;
+  }
   if (area === "tasks" && screen.length <= 2) {
     const actor = await requirePeerAdviserPage();
     const db = getDb();
 
     if (!itemId) {
-      return <PortalShell area="tasks" preview={false} livePortal>
+      return <PortalShell area="tasks" preview={false} showTasks>
         <TasksProjects projects={await listProjects(db, actor)} />
       </PortalShell>;
     }
 
     const board = await loadBoard(db, actor, itemId);
     if (!board) notFound();
-    return <PortalShell area="tasks" preview={false} livePortal>
-      <TasksBoard data={board} viewerId={actor.user.id} />
-    </PortalShell>;
-  }
-
-  if (area === "scheduler" && screen.length === 1) {
-    await requirePeerAdviserPage();
-    const query = await searchParams;
-    // A new filter shows the loading state; opening a request keeps the list on screen while it loads.
-    const filters = Object.entries(query).filter(([key]) => key !== "request");
-    return <PortalShell area="scheduler" preview={false} livePortal>
-      <SchedulerErrorBoundary>
-        <Suspense key={JSON.stringify(filters)} fallback={<SchedulerLoading />}>
-          <LiveScheduler query={query} />
-        </Suspense>
-      </SchedulerErrorBoundary>
+    const assignees = board.project.manage && !board.board.archived && !board.project.archived
+      ? await taskAssigneeOptions(db, board.project.id) : [];
+    return <PortalShell area="tasks" preview={false} showTasks>
+      <TasksBoard data={board} viewerId={actor.user.id} assignees={assignees} />
     </PortalShell>;
   }
 
   if (process.env.NODE_ENV !== "development") notFound();
-  if (!area) return <AdviserDesk area="home" />;
+  if (area === "preview" && screen.length === 1) return <AdviserDesk area="home" />;
   if (area === "kits" && screen.length === 3 && action === "edit" && itemId !== "new") {
     return <AdviserDesk area="kits" kitId={itemId} editKit />;
   }
@@ -78,6 +86,10 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
   }
   if (screen.length !== 1) notFound();
   if (area === "profile") return <AdviserDesk area="profile" profileEditor={await readCurrentProfileEditor()} />;
+  if (area === "scheduler-preview") {
+    const { request } = await searchParams;
+    return <AdviserDesk area="scheduler" requestId={typeof request === "string" ? request : undefined} />;
+  }
   if (area === "directory" || area === "me") return <AdviserDesk area={area} />;
   notFound();
 }

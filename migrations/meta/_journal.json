@@ -29,6 +29,13 @@
       "when": 1796111258703,
       "tag": "0003_admin_project_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796202434777,
+      "tag": "0004_course_categories",
+      "breakpoints": true
     }
   ]
 }

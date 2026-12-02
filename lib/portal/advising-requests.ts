@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, exists, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
-import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, peerAdvisers, users } from "@/lib/db/schema";
+import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, campuses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, users } from "@/lib/db/schema";
 import { portalFail, type PortalActor, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { auditColumns } from "./audit";
 import { chunk } from "./batch";
@@ -72,6 +72,68 @@ function shape(row: Row, access: Access) {
 }
 
 const LIST_LIMIT = 100;
+
+/** The sheet includes only request fields and Availability matches the viewer may see. */
+export async function loadScheduler(db: PortalDb, actor: PortalActor) {
+  const [rows, campusRows, availability] = await db.batch([
+    selectRequests(db).orderBy(desc(advisingRequests.submittedAt), asc(advisingRequests.id)).limit(LIST_LIMIT + 1),
+    db.select({ id: campuses.id, name: campuses.name }).from(campuses).orderBy(asc(campuses.name)),
+    db.select({
+      id: peerAdvisers.userId, name: users.name, campus: peerAdvisers.campusId,
+      course: peerAdviserCourses.courseCode, weekday: peerAdviserAvailability.weekday, hour: peerAdviserAvailability.hour,
+    }).from(peerAdviserCourses)
+      .innerJoin(peerAdvisers, eq(peerAdvisers.userId, peerAdviserCourses.userId))
+      .innerJoin(users, eq(users.id, peerAdvisers.userId))
+      .innerJoin(peerAdviserAvailability, eq(peerAdviserAvailability.userId, peerAdvisers.userId)),
+  ]);
+  const visibleRows = rows.slice(0, LIST_LIMIT);
+  const visibleIds = visibleRows.filter((row) => accessTo(actor, row.claimedByUserId) !== "claimed").map(({ id }) => id);
+  const slots = visibleIds.length ? await db.select({
+    id: advisingRequestSlots.requestId, weekday: advisingRequestSlots.weekday, hour: advisingRequestSlots.hour,
+  }).from(advisingRequestSlots).where(inArray(advisingRequestSlots.requestId, visibleIds))
+    .orderBy(asc(advisingRequestSlots.weekday), asc(advisingRequestSlots.hour)) : [];
+  const campusNames = new Map(campusRows.map(({ id, name }) => [id, name]));
+  const requests = visibleRows.map((row) => {
+    const restricted = accessTo(actor, row.claimedByUserId) === "claimed";
+    const date = restricted ? null : row.scheduledOn;
+    const time = restricted ? null : row.scheduledStart;
+    const requestedSlots = restricted ? [] : date && time
+      ? [{ weekday: new Date(`${date}T00:00:00Z`).getUTCDay(), hour: Number(time.slice(0, 2)) }]
+      : row.timesUnclear ? [] : slots.filter(({ id }) => id === row.id);
+    const slotKeys = new Set(requestedSlots.map(({ weekday, hour }) => `${weekday - 1}-${hour}`));
+    const matches = new Map<string, { id: string; name: string; slots: string[] }>();
+    if (slotKeys.size && row.courseCode && row.campusId) {
+      for (const adviser of availability) {
+        if (adviser.campus !== row.campusId || adviser.course !== row.courseCode) continue;
+        const slot = `${adviser.weekday - 1}-${adviser.hour}`;
+        if (!slotKeys.has(slot)) continue;
+        const match = matches.get(adviser.id) ?? { id: adviser.id, name: adviser.name, slots: [] };
+        match.slots.push(slot);
+        matches.set(adviser.id, match);
+      }
+    }
+    return {
+      id: row.id,
+      course: row.courseCode ?? row.courseText,
+      campus: (row.campusId && campusNames.get(row.campusId)) || row.campusText,
+      topic: restricted ? (row.claimantName ? `Claimed by ${row.claimantName}` : "Claimed request") : row.topic || "Advising Request",
+      sheet: date || restricted ? "schedule" as const : "plan-ahead" as const,
+      status: row.status,
+      date: date ?? "",
+      time: time ?? "",
+      slots: [...slotKeys],
+      restricted,
+      matches: [...matches.values()].sort((a, b) => b.slots.length - a.slots.length || a.name.localeCompare(b.name)),
+    };
+  });
+  return {
+    requests,
+    courseOptions: [...new Set(requests.map(({ course }) => course).filter(Boolean))].sort(),
+    campusOptions: [...new Set([...campusNames.values(), ...requests.map(({ campus }) => campus).filter(Boolean)])].sort(),
+    hasMore: rows.length > LIST_LIMIT,
+  };
+}
+
 const listQuery = z.object({
   status: z.enum(STATUSES).optional(),
   course: z.string().min(1).max(32).optional(),

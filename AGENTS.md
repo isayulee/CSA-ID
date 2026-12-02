@@ -12,6 +12,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 This app gives each Mapúa CSA Peer Adviser a Published Profile at `/id/<slug>`, opened from an NFC Card, and a private Portal for Teaching Kits and Advising Requests. The repository owner reviews every pull request and merges only work that follows this file. [CONTRIBUTING.md](CONTRIBUTING.md) holds the human procedures (setup, tickets, branches, pull requests); this file holds the rules.
 
+## Frontend work and previews
+
+- Start Portal UI ticket worktrees from the latest `main` and build on the Adviser Desk shell in `components/portal/portal-shell.tsx`.
+- Sign in to the local demo from the ticket worktree. Open the actual route you changed, confirm `nav[aria-label="Adviser Desk"]` is visible, and exercise the requested behavior. Record the tested route and commit with the preview.
+
 ## Before you write code
 
 - Read the ticket in full: `gh issue view <n> --repo ymsrubio/CSA-ID --comments`. Do only what its **Done when** asks; list anything else you notice as a follow-up in the pull request.

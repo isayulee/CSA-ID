@@ -38,7 +38,7 @@
 }
 
 .steps li[aria-current] > span:first-child {
-  background: var(--crimson);
+  background: var(--button);
   color: white;
 }
 
@@ -46,6 +46,12 @@
   display: grid;
   align-content: start;
   gap: 20px;
+}
+
+.panel .action:disabled {
+  opacity: .58;
+  cursor: default;
+  filter: none;
 }
 
 .status {

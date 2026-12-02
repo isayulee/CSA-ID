@@ -24,7 +24,7 @@ function schedulerHref(filters: SchedulerFilters, requestId?: string) {
   const params = new URLSearchParams(filters);
   if (requestId) params.set("request", requestId);
   const query = params.toString();
-  return query ? `/portal/scheduler?${query}` : "/portal/scheduler";
+  return query ? `/portal/scheduler?manage=1&${query}` : "/portal/scheduler?manage=1";
 }
 
 function claimantLabel(request: Pick<ListedAdvisingRequest, "claimant">, viewerId: string) {
@@ -35,6 +35,7 @@ function claimantLabel(request: Pick<ListedAdvisingRequest, "claimant">, viewerI
 function Filters({ data }: { data: SchedulerData }) {
   const { filters, options, viewer } = data;
   return <form className={styles.filters} method="get" action="/portal/scheduler" aria-label="Filter Advising Requests">
+    <input type="hidden" name="manage" value="1" />
     <label>Status
       <select name="status" defaultValue={filters.status ?? ""}>
         <option value="">Any status</option>
@@ -63,7 +64,7 @@ function Filters({ data }: { data: SchedulerData }) {
     </label>
     <div className={styles.filterButtons}>
       <button type="submit" className="button">Show requests</button>
-      {Object.keys(filters).length > 0 && <Link className="buttonSecondary" href="/portal/scheduler">Clear filters</Link>}
+      {Object.keys(filters).length > 0 && <Link className="buttonSecondary" href="/portal/scheduler?manage=1">Clear filters</Link>}
     </div>
   </form>;
 }

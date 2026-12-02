@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, peerAdvisers, users } from "@/lib/db/schema";
+import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -17,7 +17,7 @@ const giveBackRoute = await import("@/app/api/portal/advising-requests/give-back
 const updateRoute = await import("@/app/api/portal/advising-requests/update/route");
 const notesRoute = await import("@/app/api/portal/advising-requests/notes/route");
 const assignRoute = await import("@/app/api/admin/advising-requests/assign/route");
-const { claimAdvisingRequest } = await import("@/lib/portal/advising-requests");
+const { claimAdvisingRequest, loadScheduler } = await import("@/lib/portal/advising-requests");
 
 let t: TestDb;
 const ORIGIN = "http://localhost:3100";
@@ -77,6 +77,27 @@ beforeEach(() => {
 });
 
 describe("who reaches the Scheduler", () => {
+  it("shows Availability for visible requests without leaking another claimant's schedule or slots", async () => {
+    await t.db.insert(courses).values({ code: "SCHED101", title: "Scheduler test" });
+    await t.db.insert(peerAdviserCourses).values({ userId: "ben", courseCode: "SCHED101" });
+    await t.db.insert(peerAdviserAvailability).values({ userId: "ben", weekday: 1, hour: 13 });
+    const scheduled = await seedRequest({
+      courseCode: "SCHED101", topic: "Private session", scheduledOn: "2026-11-30", scheduledStart: "13:00",
+      claimedByUserId: "amy", claimedAt: 1_700_000_000,
+    });
+    const open = await seedRequest({ courseCode: "SCHED101" });
+    const scheduleFor = (id: string) => loadScheduler(t.db, {
+      user: { id, googleSub: `sub-${id}`, name: id }, isPeerAdviser: true, isAdministrator: false,
+    });
+    const mine = (await scheduleFor("amy")).requests.find(({ id }) => id === scheduled);
+    expect(mine).toMatchObject({ sheet: "schedule", date: "2026-11-30", topic: "Private session", matches: [{ id: "ben", name: "ben name", slots: ["0-13"] }] });
+    const { requests } = await scheduleFor("ben");
+    expect(requests.find(({ id }) => id === scheduled)).toMatchObject({
+      restricted: true, topic: "Claimed by amy name", date: "", time: "", slots: [], matches: [],
+    });
+    expect(requests.find(({ id }) => id === open)).toMatchObject({ sheet: "plan-ahead", matches: [{ id: "ben", slots: ["0-13"] }] });
+  });
+
   it("refuses signed-out visitors and Users who aren't Peer Advisers", async () => {
     const id = await seedRequest();
     expect((await list()).status).toBe(401);

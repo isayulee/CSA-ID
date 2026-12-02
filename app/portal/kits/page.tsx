@@ -6,5 +6,5 @@ export const metadata = { title: "Teaching Kits", robots: { index: false, follow
 
 export default async function TeachingKitsPage() {
   await requirePeerAdviserPage();
-  return <PortalShell area="kits" preview={false} livePortal><KitLibrary /></PortalShell>;
+  return <PortalShell area="kits" preview={false} showTasks><KitLibrary /></PortalShell>;
 }

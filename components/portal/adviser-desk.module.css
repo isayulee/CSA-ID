@@ -1,4 +1,5 @@
 .desk {
+  --control-hover-brightness: .96;
   --paper: #fbf7f2;
   --surface: #fffcf8;
   --soft: #f5ebe3;
@@ -8,6 +9,7 @@
   --control: #ad9388;
   --accent: #931d30;
   --button: #941d30;
+  --button-hover: color-mix(in srgb, var(--button) 88%, black);
   --rail: #791525;
   --rail-ink: #fff5ee;
   --rail-muted: #f3d1cd;
@@ -30,6 +32,7 @@
 }
 
 .desk[data-theme="dark"] {
+  --control-hover-brightness: 1.07;
   --paper: #191516;
   --surface: #241d20;
   --soft: #30252a;
@@ -54,6 +57,26 @@
 .desk h3 { font-size: 18px; }
 .desk a { color: inherit; text-underline-offset: .22em; }
 .desk button { color: inherit; }
+.desk :where(button, a[href], [role="button"], input[type="button"], input[type="submit"], summary) {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out,
+    filter 150ms ease-out;
+
+  @media (hover: hover) {
+    &:where(:hover):where(:not(:disabled, [aria-disabled="true"])) {
+      filter: brightness(var(--control-hover-brightness));
+    }
+  }
+  &:where(:active):where(:not(:disabled, [aria-disabled="true"])) {
+    filter: brightness(.91);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition-property: background-color, border-color, color, filter, scale;
+
+    &:where(:active):where(:not(:disabled, [aria-disabled="true"])) {
+      scale: .985;
+    }
+  }
+}
 .desk :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
@@ -273,11 +296,12 @@
 .sheetTable thead { background: var(--soft); font-size: 14px; }
 .sheetTable tbody tr { position: relative; border-top: 1px solid var(--line); }
 .sheetTable tbody th { padding: 0; width: 41%; }
+.sheetTable tbody th > span { display: block; padding: 9px 16px; }
 .sheetTable tbody button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 64px; padding: 9px 16px; text-align: start; border: 0; background: transparent; cursor: pointer; }
 .sheetTable tbody button::after { content: ""; position: absolute; inset: 0; }
 .sheetTable tbody button:focus-visible { outline-offset: -3px; }
 .sheetTable tbody tr:hover { background: var(--soft); }
-.sheetTable tbody button small { display: block; margin-top: 2px; color: var(--muted); font-weight: 550; }
+.sheetTable tbody th small { display: block; margin-top: 2px; color: var(--muted); font-weight: 550; }
 .sheetTable tbody button svg { flex: none; color: var(--accent); }
 .sheetTable tbody td { font-size: 14px; }
 .availabilityMatches { list-style: none; padding: 0; border-top: 1px solid var(--line); }
@@ -303,7 +327,10 @@
 }
 .profileWorkspace :global(.profileCard) :is(:global(.profileRole), :global(.profileBio)) { margin-bottom: 14px; }
 .profileWorkspace header > span:not([data-status="approved"]) { background: var(--soft); color: var(--accent); }
-.profileWorkspace [aria-label="Profile actions"] { position: static; }
+.main:has(> .profileWorkspace) {
+  --profile-footer-gap: 12px;
+  padding-bottom: var(--profile-footer-gap);
+}
 .desk .primary { text-decoration: none; }
 .panel { display: grid; gap: 15px; padding: clamp(17px, 3vw, 26px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .panel fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
@@ -454,4 +481,15 @@ a.resource, p.resource { padding: 12px; }
   .dialogBar, .dialogBody { padding: 13px; }
   .dialogBar h2 { font-size: 19px; }
   .photoControls { align-items: start; }
+}
+
+.desk .overviewKitLink {
+  display: block;
+  padding: 15px 16px;
+  border-radius: 11px;
+  text-decoration: none;
+}
+
+.desk .overviewKitLink:hover {
+  background: var(--soft);
 }

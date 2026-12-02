@@ -6,5 +6,5 @@ export const metadata = { title: "Settings", robots: { index: false, follow: fal
 
 export default async function SettingsPage() {
   await requirePeerAdviserPage();
-  return <PortalShell area="me" preview={false} livePortal><Settings /></PortalShell>;
+  return <PortalShell area="me" preview={false} showTasks><Settings /></PortalShell>;
 }

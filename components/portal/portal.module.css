@@ -124,8 +124,13 @@
   min-height: 42px; padding: 8px 14px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel);
   color: var(--text); cursor: pointer; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-align: center;
 }
-.button { color: white; background: var(--crimson); border-color: var(--crimson); }
-.button:hover { background: var(--deep); }
+.button {
+  --button-background: var(--button, var(--crimson));
+  color: white;
+  background: var(--button-background);
+  border-color: var(--button-background);
+}
+.button:not(:disabled):hover { background: var(--button-hover, var(--deep)); }
 .secondary:hover, .tabs button:hover { background: var(--tint); border-color: var(--crimson); }
 .button:disabled, .secondary:disabled { opacity: .58; cursor: default; }
 .filters, .formGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(165px,100%),1fr)); gap: 12px; }
@@ -164,10 +169,11 @@
 .availability input { width: 19px; height: 19px; }
 .fieldset { border: 0; margin: 0; padding: 0; }
 .fieldset legend { margin-bottom: 8px; font-weight: 700; }
+.courseChoices { display: grid; justify-items: start; gap: 4px; }
+.courseChoices .courseChoice { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.courseChoice input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; }
+
 .error { color: var(--deep); font-weight: 700; }
-.actionResult { position: sticky; top: 0; z-index: 2; background: var(--panel); }
-.actionResult p { margin: 0; }
-.actionResult:has(p:not(:empty)) { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .kitDialog { color: var(--text); background: var(--panel); border: 1px solid var(--rule); border-radius: 15px; width: min(660px, calc(100% - 24px)); max-height: calc(100svh - 30px); padding: 0; box-shadow: 0 24px 58px #32141538; }
 .kitDialog::backdrop, .drawer::backdrop { background: #29181980; }
 .kitDialog header { padding: 20px 24px; background: var(--tint); border-bottom: 1px solid var(--rule); }
@@ -233,6 +239,74 @@
 .profilePreview { background: var(--tint); position: sticky; top: 24px; scroll-margin-top: 16px; }
 .profilePreview :global(.previewHeader) { flex-wrap: wrap; }
 .profilePreview :global(.previewHeader) h2 { font-size: 18px; }
+.editorPanels .profilePreview :global(.previewHeader) { margin-bottom: 14px; }
+.editorPanels .editorPhone {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 21px auto;
+  width: min(272px, 100%);
+  padding: 8px;
+  border-radius: 24px;
+  background: #65121e;
+}
+.editorPhone :global(.phoneTop) { height: auto; }
+.editorPhone :global(.phoneTop) span {
+  width: 58px;
+  height: 4px;
+  border-radius: 4px;
+  background: #514348;
+}
+.editorPhoneScreen {
+  min-width: 0;
+  max-height: min(540px, 65svh);
+  overflow-y: auto;
+  border-radius: 19px;
+  scrollbar-width: thin;
+}
+.editorPhoneScreen:focus-visible {
+  outline: 2px solid #e0ad71;
+  outline-offset: -2px;
+}
+.editorPhone .editorPhoneScreen :global(.profileCard) {
+  border-radius: 0;
+}
+.editorPhone .editorPhoneScreen :global(.profileBody) {
+  padding-inline: 16px;
+}
+.editorPhoneScreen :global(.profileBody) :global(.profileBio) {
+  margin-block: 4px 18px;
+}
+.editorPhone .editorPhoneScreen :global(.avatar) {
+  width: 50px;
+  height: 50px;
+  margin-top: -25px;
+}
+.editorPhoneScreen :global(.profileCover) { height: auto; aspect-ratio: 256 / 90; }
+.editorPhoneScreen :global(.profileCover):has(> span) {
+  background: linear-gradient(115deg, #46121f, #762137 76%, #902f43);
+}
+.editorPhoneScreen :global(.profileCover) span:nth-child(n) {
+  inset: 30% -14% auto auto;
+  width: 75%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #e0ad71;
+  border-radius: 50%;
+  background: transparent;
+  transform: none;
+}
+.editorPhoneScreen :global(.profileCover) span:nth-child(2) {
+  width: 88%;
+  right: -21%;
+  top: 23%;
+  opacity: .6;
+}
+.editorPhoneScreen :global(.profileCover) span:nth-child(3) {
+  width: 101%;
+  right: -28%;
+  top: 16%;
+  opacity: .35;
+}
 .previewShortcut { display: none; }
 .profileFooter {
   display: flex;
@@ -241,10 +315,10 @@
   align-items: center;
   justify-content: space-between;
   position: sticky;
-  bottom: 0;
+  bottom: var(--profile-footer-gap, 0px);
   z-index: 2;
   margin-top: 16px;
-  padding: 10px 12px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: 9px;
@@ -254,6 +328,10 @@
 .profileAccount { margin-top: 16px; overflow-wrap: anywhere; }
 .profileAccount summary { cursor: pointer; font-weight: 600; width: fit-content; }
 .profileAccount > div { margin-top: 12px; }
+
+@media (width > 950px) {
+  .editorPhoneScreen :global(.profileCover) { aspect-ratio: 256 / 114; }
+}
 
 @media (max-width: 950px) {
   .profilePanels { grid-template-columns: 1fr; }

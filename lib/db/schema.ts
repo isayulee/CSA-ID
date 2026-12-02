@@ -1,3 +1,4 @@
+import type { CourseCategory } from "@/lib/course-categories";
 import { sql, type SQL } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -241,6 +242,7 @@ export const peerAdvisers = sqliteTable("peer_advisers", {
   officerPosition: text("officer_position"),
   officerOrder: integer("officer_order"), // order in the Directory
   approvedAt: integer("approved_at").notNull().default(unixNow),
+  courseCategories: text("course_categories", { mode: "json" }).$type<CourseCategory[]>().notNull().default(sql`'[]'`),
   // Student Assistant (§15). Migration 0001 adds it with ALTER TABLE, so its check is a column constraint there.
   studentAssistant: integer("student_assistant", { mode: "boolean" }).notNull().default(false),
 }, (table) => [

@@ -1,17 +1,19 @@
 "use client";
 
+import { courseCategories } from "@/lib/course-categories";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { DashboardEditor, type DashboardData } from "@/components/dashboard-editor";
 import { AvailabilityGrid } from "./people";
 import { MyTasksPrototype, TasksPrototype } from "./tasks-prototype";
 import { KitDraftDialog, validMaterialLink } from "./teaching-kits";
-import { academicTerm, campuses, courses, getPreview, getSeed, peerId, subscribe, updatePreview, type Adviser, type Course, type Kit, type PreviewState } from "./model";
+import { academicTerm, campuses, courses, getPreview, getSeed, peerId, statuses, subscribe, updatePreview, weekdays, type Adviser, type AdvisingRequest, type Course, type Kit, type PreviewState } from "./model";
+import { AdviserDeskGreeting, AdviserDeskMark, AdviserDeskPattern, AdviserDeskTheme, useAdviserDeskTheme } from "./adviser-desk-chrome";
 import styles from "./adviser-desk.module.css";
 
 const screens = [
-  { id: "home", label: "Home", href: "/portal", icon: "home" },
-  { id: "scheduler", label: "Scheduler", href: "/portal/scheduler", icon: "calendar" },
+  { id: "home", label: "Home", href: "/portal/preview", icon: "home" },
+  { id: "scheduler", label: "Scheduler", href: "/portal/scheduler-preview", icon: "calendar" },
   { id: "tasks", label: "Tasks", href: "/portal/tasks", icon: "tasks" },
   { id: "kits", label: "Teaching Kits", href: "/portal/kits", icon: "book" },
   { id: "directory", label: "Directory", href: "/portal/directory", icon: "people" },
@@ -20,39 +22,10 @@ const screens = [
 ] as const;
 
 type Area = (typeof screens)[number]["id"];
-const themeKey = "csa-adviser-desk-theme";
-const themeListeners = new Set<() => void>();
 const photoListeners = new Set<() => void>();
-let darkPreference: boolean | undefined;
 let directoryPhoto: string | null = null;
 const getDirectoryPhoto = () => directoryPhoto;
 const noPhoto = () => null;
-const lightTheme = () => false;
-
-function watchTheme(listener: () => void) {
-  themeListeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== themeKey) return;
-    darkPreference = undefined;
-    listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    themeListeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function isDark() {
-  if (darkPreference !== undefined) return darkPreference;
-  try { return localStorage.getItem(themeKey) === "dark"; } catch { return false; }
-}
-
-function setDark(dark: boolean) {
-  darkPreference = dark;
-  try { localStorage.setItem(themeKey, dark ? "dark" : "light"); } catch { /* Keep the in-memory choice. */ }
-  themeListeners.forEach((listener) => listener());
-}
 
 function watchDirectoryPhoto(listener: () => void) {
   photoListeners.add(listener);
@@ -83,30 +56,6 @@ const icons = {
 
 function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
-}
-
-function Mark() {
-  return <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>;
-}
-
-function SidebarPattern() {
-  return <div className={styles.sidePattern} aria-hidden="true">
-    {Array.from({ length: 8 }, (_, index) => <Mark key={index} />)}
-  </div>;
-}
-
-function ManilaClock() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    refresh();
-    const timer = window.setInterval(refresh, 15_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  if (!now) return <time className={styles.clock}>Manila time</time>;
-  const date = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric" }).format(now);
-  const time = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }).format(now);
-  return <time className={styles.clock} dateTime={now.toISOString()}>{date} <span aria-hidden="true">·</span> {time} PHT</time>;
 }
 
 function QuickPreview({ title, close, children, action }: {
@@ -221,22 +170,81 @@ function Library({ state, availableCourses, kitId, editKit, open }: {
 function Home({ adviser, kits, openKit }: { adviser?: Adviser; kits: readonly Kit[]; openKit: (kit: Kit) => void }) {
   const courseKits = kits.filter((kit) => adviser?.courses.includes(kit.course));
   return <div>
-    <header className={styles.greeting}>
-      <div><ManilaClock /><h1>{adviser ? `Hello, ${adviser.name.split(" ")[0]}.` : "Adviser Desk"}</h1></div>
-      <div className={styles.greetingPattern} aria-hidden="true"><i /><i /><i /><i /></div>
-    </header>
+    <AdviserDeskGreeting name={adviser?.name} />
     <div className={styles.overview}>
       <section aria-labelledby="desk-kits">
         <div className={styles.sectionTitle}><h2 id="desk-kits">Teaching Kits for your Courses</h2><Link href="/portal/kits">View all</Link></div>
         <KitList kits={courseKits} open={openKit} />
       </section>
-      <Link href="/portal/scheduler" className={styles.sheetLink}>
+      <Link href="/portal/scheduler-preview" className={styles.sheetLink}>
         <span className={styles.kitIcon}><Icon name="calendar" /></span>
         <span><strong>Scheduler</strong><small>Browse the schedule and find available Peer Advisers.</small></span>
         <Icon name="arrow" />
       </Link>
     </div>
   </div>;
+}
+
+function displaySlot(slot: string) {
+  const [day, hour] = slot.split("-").map(Number);
+  return `${weekdays[day]?.slice(0, 3)} ${String(hour).padStart(2, "0")}:00`;
+}
+
+type ScheduleMatch = Pick<Adviser, "id" | "name" | "slots">;
+type SheetRequest = Pick<AdvisingRequest, "id" | "course" | "campus" | "topic" | "sheet" | "status" | "date" | "time" | "slots"> & {
+  restricted?: boolean;
+  matches?: readonly ScheduleMatch[];
+};
+
+export function ReadOnlyScheduler({ advisers = [], requests, courseOptions, campusOptions = campuses, requestId, hasMore }: {
+  advisers?: readonly Adviser[];
+  requests: readonly SheetRequest[];
+  courseOptions: readonly string[];
+  campusOptions?: readonly string[];
+  requestId?: string;
+  hasMore?: boolean;
+}) {
+  const initial = requests.find((request) => request.id === requestId);
+  const [sheet, setSheet] = useState<AdvisingRequest["sheet"]>(initial?.sheet ?? "schedule");
+  const [course, setCourse] = useState("");
+  const [campus, setCampus] = useState("");
+  const [selected, setSelected] = useState<SheetRequest | undefined>(initial?.restricted ? undefined : initial);
+  const rows = requests.filter((request) => request.sheet === sheet && (!course || course === request.course) && (!campus || campus === request.campus));
+  const available = selected ? selected.matches ?? advisers.filter((adviser) => adviser.campus === selected.campus && adviser.courses.includes(selected.course))
+    .map(({ id, name, slots }) => ({ id, name, slots: selected.slots.filter((slot) => slots.includes(slot)) }))
+    .filter(({ slots }) => slots.length > 0).sort((a, b) => b.slots.length - a.slots.length || a.name.localeCompare(b.name)) : [];
+
+  return <>
+    <div className={styles.heading}><h1>Scheduler</h1><p>View the schedule sheets and check Peer Adviser Availability.</p></div>
+    <div className={styles.sheetControls}>
+      <div className={styles.tabs} role="group" aria-label="Schedule sheet">
+        <button type="button" aria-pressed={sheet === "schedule"} onClick={() => setSheet("schedule")}>Sheet View</button>
+        <button type="button" aria-pressed={sheet === "plan-ahead"} onClick={() => setSheet("plan-ahead")}>Plan Ahead</button>
+      </div>
+      <span className={styles.readOnly}>Read-only</span>
+    </div>
+    <div className={styles.filters}>
+      <label>Course<select value={course} onChange={(event) => setCourse(event.target.value)}><option value="">All Courses</option>{courseOptions.map((code) => <option key={code}>{code}</option>)}</select></label>
+      <label>Campus<select value={campus} onChange={(event) => setCampus(event.target.value)}><option value="">All Campuses</option>{campusOptions.map((item) => <option key={item}>{item}</option>)}</select></label>
+    </div>
+    {hasMore && <p className={styles.metadata}>Showing the 100 most recent Advising Requests.</p>}
+    {rows.length ? <div className={styles.sheetTable} tabIndex={0} role="region" aria-label="Schedule sheet">
+      <table><thead><tr><th scope="col">Session</th><th scope="col">Date and time</th><th scope="col">Campus</th><th scope="col">Status</th></tr></thead>
+        <tbody>{rows.map((request) => <tr key={request.id}>
+          <th scope="row">{request.restricted
+            ? <span>{request.topic}<small>{request.course}</small></span>
+            : <button type="button" onClick={() => setSelected(request)} aria-haspopup="dialog"><span>{request.topic}<small>{request.course}</small></span><Icon name="arrow" /></button>}</th>
+          <td>{request.date ? <time dateTime={request.date}>{request.date}{request.time ? ` · ${request.time}` : ""}</time> : request.restricted ? "Restricted" : "To be set"}</td>
+          <td>{request.campus}</td><td>{statuses[request.status]}</td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className={styles.empty}>No rows match these filters.</p>}
+    {selected && <QuickPreview title="Available Peer Advisers" close={() => setSelected(undefined)}>
+      <p className={styles.metadata}>{selected.course} · {selected.campus}</p>
+      {available.length > 0 ? <ul className={styles.availabilityMatches}>{available.map(({ id, name, slots }) => <li key={id}><strong>{name}</strong><small>{slots.map(displaySlot).join(" · ")}</small></li>)}</ul> :
+        <p>{selected.slots.length ? "No Peer Advisers have overlapping hours for this Course and Campus." : "This row has no usable time slots to compare."}</p>}
+    </QuickPreview>}
+  </>;
 }
 
 function Avatar({ adviser, photo, large }: { adviser: Adviser; photo: string | null; large?: boolean }) {
@@ -278,41 +286,21 @@ function Directory({ advisers, photo, availableCourses }: { advisers: readonly A
   </>;
 }
 
-function Settings({ adviser, photo, availableCourses }: { adviser: Adviser; photo: string | null; availableCourses: readonly Course[] }) {
+function Settings({ adviser, photo }: { adviser: Adviser; photo: string | null }) {
   const [notice, setNotice] = useState("");
   const [photoError, setPhotoError] = useState("");
-  const [courseError, setCourseError] = useState("");
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const changes = {
       campus: String(form.get("campus")),
-      courses: form.getAll("course").map(String),
+      courseCategories: courseCategories.filter((category) => form.getAll("category").includes(category)),
       slots: form.getAll("slot").map(String),
     };
     updatePreview((state) => ({
       ...state, advisers: state.advisers.map((person) => person.id === adviser.id ? { ...person, ...changes } : person),
     }));
     setNotice("Campus, Courses, and Availability saved in this preview.");
-  }
-  function addCourse(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const code = String(fields.get("code") ?? "").trim().toUpperCase();
-    const title = String(fields.get("title") ?? "").trim();
-    setCourseError("");
-    if (!code || !title) {
-      setCourseError("Enter the Course code and title.");
-      return;
-    }
-    if (availableCourses.some((item) => item.code === code)) {
-      setCourseError(`${code} is already in the Course list.`);
-      return;
-    }
-    updatePreview((state) => ({ ...state, addedCourses: [...(state.addedCourses ?? []), { code, title }] }));
-    form.reset();
-    setNotice(`Added ${code}. Select it under Courses taught to add it to your settings.`);
   }
   function setPhoto(file?: File) {
     setPhotoError("");
@@ -343,7 +331,14 @@ function Settings({ adviser, photo, availableCourses }: { adviser: Adviser; phot
         <section className={styles.panel}>
           <h2>Tutoring details</h2>
           <label>Campus<select name="campus" defaultValue={adviser.campus}>{campuses.map((campus) => <option key={campus}>{campus}</option>)}</select></label>
-          <fieldset><legend>Courses taught</legend><div className={styles.checkItems}>{availableCourses.map((course) => <label key={course.code}><input type="checkbox" name="course" value={course.code} defaultChecked={adviser.courses.includes(course.code)} /> {course.code} · {course.title}</label>)}</div></fieldset>
+          <fieldset>
+            <legend>Courses taught</legend>
+            <div className={styles.checkItems}>
+              {courseCategories.map((category) => <label key={category}>
+                <input type="checkbox" name="category" value={category} defaultChecked={adviser.courseCategories?.includes(category)} /> {category}
+              </label>)}
+            </div>
+          </fieldset>
         </section>
         <section className={styles.panel} id="availability">
           <h2>Weekly Availability</h2><p>Monday to Saturday, 08:00–17:00 Manila time.</p>
@@ -351,28 +346,20 @@ function Settings({ adviser, photo, availableCourses }: { adviser: Adviser; phot
         </section>
         <div className={styles.save}><button type="submit" className={styles.primary}>Save settings</button><span role="status">{notice}</span></div>
       </form>
-      <form className={styles.panel} onSubmit={addCourse} aria-labelledby="add-course-heading">
-        <h2 id="add-course-heading">Add a Course</h2>
-        <div className={styles.filters}>
-          <label>Course code<input name="code" required maxLength={32} /></label>
-          <label>Course title<input name="title" required maxLength={128} /></label>
-        </div>
-        <div><button className={styles.primary} type="submit">Add Course</button></div>
-        {courseError && <p role="alert">{courseError}</p>}
-      </form>
     </div>
   </>;
 }
 
-export function AdviserDesk({ area, kitId, editKit, profileEditor, tasksPrototype }: {
+export function AdviserDesk({ area, kitId, editKit, requestId, profileEditor, tasksPrototype }: {
   area: Area;
   kitId?: string;
   editKit?: boolean;
+  requestId?: string;
   profileEditor?: DashboardData | null;
   tasksPrototype?: React.ComponentProps<typeof TasksPrototype>;
 }) {
   const state = useSyncExternalStore(subscribe, getPreview, getSeed);
-  const dark = useSyncExternalStore(watchTheme, isDark, lightTheme);
+  const dark = useAdviserDeskTheme();
   const photo = useSyncExternalStore(watchDirectoryPhoto, getDirectoryPhoto, noPhoto);
   const adviser = state.advisers.find((person) => person.id === peerId);
   const availableCourses = [...courses, ...(state.addedCourses ?? [])];
@@ -380,19 +367,17 @@ export function AdviserDesk({ area, kitId, editKit, profileEditor, tasksPrototyp
   return <div className={styles.desk} data-theme={dark ? "dark" : "light"}>
     <a className={styles.skip} href="#adviser-desk-main">Skip to content</a>
     <aside className={styles.sidebar}>
-      <Link className={styles.brand} href="/portal"><Mark /> <span>Adviser Desk</span></Link>
+      <Link className={styles.brand} href="/portal/preview"><AdviserDeskMark /> <span>Adviser Desk</span></Link>
       <nav aria-label="Adviser Desk">{screens.map((screen) =>
         <Link key={screen.id} href={screen.href} aria-current={screen.id === area ? "page" : undefined}><Icon name={screen.icon} /><span>{screen.label}</span></Link>
       )}</nav>
-      <SidebarPattern />
+      <AdviserDeskPattern />
     </aside>
     <div className={styles.work}>
       <header className={styles.topBar}>
         {area !== "profile" && <span className={styles.previewNotice}>Local preview · Sample data</span>}
         <div className={styles.topActions}>
-          <button className={styles.theme} type="button" aria-pressed={dark} aria-label="Dark mode" onClick={() => setDark(!dark)}>
-            <Icon name="moon" /><span>Dark mode</span>
-          </button>
+          <AdviserDeskTheme dark={dark} />
           <Link href="/portal/profile" aria-label="Open Profile editor">{adviser ? <Avatar adviser={adviser} photo={photo} /> : <Icon name="profile" />}</Link>
         </div>
       </header>
@@ -400,8 +385,9 @@ export function AdviserDesk({ area, kitId, editKit, profileEditor, tasksPrototyp
         {area === "home" && <><Home adviser={adviser} kits={state.kits} openKit={setKit} /><MyTasksPrototype /></>}
         {area === "tasks" && tasksPrototype && <TasksPrototype key={`${tasksPrototype.boardId ?? ""}:${tasksPrototype.taskId ?? ""}`} {...tasksPrototype} />}
         {area === "kits" && <Library state={state} availableCourses={availableCourses} kitId={kitId} editKit={editKit} open={setKit} />}
+        {area === "scheduler" && <ReadOnlyScheduler key={requestId} advisers={state.advisers} requests={state.requests} courseOptions={availableCourses.map(({ code }) => code)} requestId={requestId} />}
         {area === "directory" && <Directory advisers={state.advisers} photo={photo} availableCourses={availableCourses} />}
-        {area === "me" && (adviser ? <Settings adviser={adviser} photo={photo} availableCourses={availableCourses} /> : <><h1>Settings</h1><p>Peer Adviser approval is required to edit Availability.</p></>)}
+        {area === "me" && (adviser ? <Settings adviser={adviser} photo={photo} /> : <><h1>Settings</h1><p>Peer Adviser approval is required to edit Availability.</p></>)}
         {area === "profile" && (profileEditor ? <div className={styles.profileWorkspace}>
           <DashboardEditor key={profileEditor.user.email} initial={profileEditor} />
         </div> : <>
