@@ -16,6 +16,7 @@ const routes = {
   archive: await import("@/app/api/admin/projects/archive/route"),
   members: await import("@/app/api/admin/projects/members/route"),
 };
+const { loadProjectManagement } = await import("@/lib/portal/project-admin");
 const { listProjects } = await import("@/lib/portal/tasks");
 
 let t: TestDb;
@@ -227,6 +228,26 @@ describe("pick a custom Project's members", () => {
 });
 
 describe("only Administrators manage Projects", () => {
+  it("only exposes the member picker data to Administrators and scopes membership to active custom Projects", async () => {
+    const peerAdviser = portalActor("pam", { isPeerAdviser: true, isAdministrator: false });
+    const administrator = portalActor("admin", { isPeerAdviser: false, isAdministrator: true });
+    const first = await createProject(["pam", "sue"]);
+    const second = await createProject(["ray"]);
+    const archived = await createProject(["pam"]);
+    expect((await call("archive", { projectId: archived })).status).toBe(200);
+
+    expect(await loadProjectManagement(t.db, peerAdviser)).toBeNull();
+
+    const management = await loadProjectManagement(t.db, administrator);
+    const candidateIds = management?.candidates.map(({ userId }) => userId);
+    expect(candidateIds).toEqual(expect.arrayContaining(["pam", "ray", "sue"]));
+    expect(candidateIds).not.toContain("admin");
+    expect(candidateIds).not.toContain("una");
+    expect(management?.membersByProject.get(first)).toEqual(["pam", "sue"]);
+    expect(management?.membersByProject.get(second)).toEqual(["ray"]);
+    expect(management?.membersByProject.has(archived)).toBe(false);
+  });
+
   const attempts = (projectId: string) => [
     ["create", { name: "Mine", memberIds: ["sue"] }],
     ["rename", { projectId, name: "Mine" }],

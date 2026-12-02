@@ -1,15 +1,34 @@
 import "server-only";
-import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { isAdministrator, type Actor } from "@/lib/admin";
-import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks } from "@/lib/db/schema";
+import { adminAuditLog, boardColumns, boards, peerAdvisers, projectMembers, projects, taskAssignees, tasks, users } from "@/lib/db/schema";
 import { auditColumns } from "./audit";
-import { portalFail, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
+import { portalFail, type PortalActor, type PortalAdminDeps, type PortalDb, type PortalResult } from "./access";
 import { inIds } from "./batch";
 import { firstIssue } from "./input";
 import { POSITION_GAP } from "./positions";
 
 // Administrator Project management (§15.1, §15.2, §15.7). Each write and its audit entry go in one batch.
+
+export async function loadProjectManagement(db: PortalDb, actor: PortalActor) {
+  if (!actor.isAdministrator) return null;
+  const [candidates, members] = await Promise.all([
+    db.select({ userId: users.id, name: users.name }).from(peerAdvisers)
+      .innerJoin(users, eq(users.id, peerAdvisers.userId)).orderBy(asc(users.name), asc(users.id)),
+    db.select({ projectId: projectMembers.projectId, userId: projectMembers.userId }).from(projectMembers)
+      .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+      .where(and(isNull(projects.archivedAt), isNull(projects.defaultKey)))
+      .orderBy(asc(projectMembers.userId)),
+  ]);
+  const membersByProject = new Map<string, string[]>();
+  for (const { projectId, userId } of members) {
+    const memberIds = membersByProject.get(projectId) ?? [];
+    memberIds.push(userId);
+    membersByProject.set(projectId, memberIds);
+  }
+  return { candidates, membersByProject };
+}
 
 const UNAUTHORIZED = portalFail(401, "Unauthorized");
 const NOT_FOUND = portalFail(404, "Not found");
