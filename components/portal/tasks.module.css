@@ -85,13 +85,20 @@
 
 .board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
-  align-items: start;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(100%, 220px), 1fr);
   gap: 14px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-block-end: 8px;
 }
 .column {
   display: grid;
+  align-content: start;
   gap: 8px;
+  min-height: 250px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--tint);
   transition: border-color 140ms ease-out, background-color 140ms ease-out;
 }
@@ -130,12 +137,6 @@
   margin: 0;
   white-space: pre-wrap;
 }
-@media (max-width: 720px) {
-  .board {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .controls, .nameForm {
   display: flex;
   flex-wrap: wrap;
