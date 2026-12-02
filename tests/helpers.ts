@@ -4,7 +4,14 @@ import { drizzle } from "drizzle-orm/d1";
 import { Miniflare } from "miniflare";
 import * as schema from "@/lib/db/schema";
 
-export async function createTestDb() {
+/** Runs one migration file, statement by statement, the way wrangler applies it. */
+export async function applyMigration(d1: D1Database, file: string) {
+  const statements = readFileSync(join(process.cwd(), "migrations", file), "utf8").split("--> statement-breakpoint");
+  for (const statement of statements) await d1.prepare(statement).run();
+}
+
+/** A fresh in-memory D1 with every migration applied, or only those that sort before `before`. */
+export async function createTestDb({ before }: { before?: string } = {}) {
   const mf = new Miniflare({
     workers: [
       {
@@ -15,11 +22,8 @@ export async function createTestDb() {
     ],
   });
   const d1 = await mf.getD1Database("DB");
-  const dir = join(process.cwd(), "migrations");
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    const statements = readFileSync(join(dir, file), "utf8").split("--> statement-breakpoint");
-    for (const statement of statements) await d1.prepare(statement).run();
-  }
+  const files = readdirSync(join(process.cwd(), "migrations")).filter((f) => f.endsWith(".sql")).sort();
+  for (const file of files.filter((f) => before === undefined || f < before)) await applyMigration(d1, file);
   return { db: drizzle(d1, { schema }), d1, dispose: () => mf.dispose() };
 }
 

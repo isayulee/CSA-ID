@@ -175,8 +175,9 @@ export const adminAuditLog = sqliteTable("admin_audit_log", {
     "approve_kit_draft", "reject_kit_draft",
     "update_course", "merge_course", "delete_course",
     "add_campus",
+    "create_project", "rename_project", "archive_project", "update_project_members",
   ] }).notNull(),
-  targetType: text("target_type", { enum: ["profile", "abuse_report", "user", "advising_request", "kit_version", "course", "campus"] }).notNull(),
+  targetType: text("target_type", { enum: ["profile", "abuse_report", "user", "advising_request", "kit_version", "course", "campus", "project"] }).notNull(),
   targetId: text("target_id").notNull(),
   targetLabel: text("target_label").notNull().default(""), // e.g. the Slug, 'MATH146-0 → MATH146', 'Makati'
   reason: text("reason"),
@@ -190,9 +191,10 @@ export const adminAuditLog = sqliteTable("admin_audit_log", {
     'assign_advising_request',
     'approve_kit_draft', 'reject_kit_draft',
     'update_course', 'merge_course', 'delete_course',
-    'add_campus'
+    'add_campus',
+    'create_project', 'rename_project', 'archive_project', 'update_project_members'
   )`),
-  check("admin_audit_log_target_type_check", sql`${table.targetType} in ('profile', 'abuse_report', 'user', 'advising_request', 'kit_version', 'course', 'campus')`),
+  check("admin_audit_log_target_type_check", sql`${table.targetType} in ('profile', 'abuse_report', 'user', 'advising_request', 'kit_version', 'course', 'campus', 'project')`),
   check("admin_audit_log_target_id_check", sql`length(${table.targetId}) between 1 and 64`),
   check("admin_audit_log_target_label_check", sql`length(${table.targetLabel}) <= 128`),
   check("admin_audit_log_reason_check", nullOr(table.reason, sql`length(${table.reason}) between 1 and 1000`)),
@@ -204,6 +206,7 @@ export const adminAuditLog = sqliteTable("admin_audit_log", {
     when ${table.action} in ('approve_kit_draft', 'reject_kit_draft') then 'kit_version'
     when ${table.action} in ('update_course', 'merge_course', 'delete_course') then 'course'
     when ${table.action} = 'add_campus' then 'campus'
+    when ${table.action} in ('create_project', 'rename_project', 'archive_project', 'update_project_members') then 'project'
   end`),
 ]);
 

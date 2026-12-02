@@ -1,0 +1,7 @@
+import { runPortalAdminAction } from "@/lib/portal/access";
+import { createProject } from "@/lib/portal/project-admin";
+
+// Member IDs need more room than the other Administrator actions.
+export async function POST(request: Request) {
+  return runPortalAdminAction(request, createProject, { maxBytes: 16384 });
+}

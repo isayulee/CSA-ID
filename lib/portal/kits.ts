@@ -135,7 +135,7 @@ export async function saveKitDraft(deps: KitDeps, actor: PortalActor, raw: unkno
   const kitTerm = and(eq(teachingKits.courseCode, code), eq(teachingKits.academicYear, academicYear), eq(teachingKits.term, term));
   if (!pendingVersionId) await db.insert(teachingKits).values({ id: crypto.randomUUID(), courseCode: code, academicYear, term }).onConflictDoNothing();
   const [kit] = await db.select({ id: teachingKits.id, currentVersionId: teachingKits.currentVersionId }).from(teachingKits).where(kitTerm).limit(1);
-  if (!kit) return ALREADY_REVIEWED;
+  if (!kit) return KIT_NOT_FOUND;
   const [existing] = await db.select({ id: kitVersions.id }).from(kitVersions)
     .where(and(eq(kitVersions.kitId, kit.id), eq(kitVersions.authorUserId, actor.user.id), eq(kitVersions.status, "pending"))).limit(1);
 
