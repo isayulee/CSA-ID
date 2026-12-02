@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { Scheduler, SchedulerLoading } from "@/components/portal/scheduler";
 import { SchedulerErrorBoundary } from "@/components/portal/scheduler-error";
 import { loadScheduler as loadRequestManager, type SchedulerQuery } from "@/lib/portal/scheduler";
-import { PortalOverview } from "@/components/portal/portal-overview";
+import { PortalOverview, PortalOverviewLoading } from "@/components/portal/portal-overview";
+import { PortalOverviewErrorBoundary } from "@/components/portal/portal-overview-error";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
 import { getDb } from "@/lib/db";
@@ -31,7 +32,11 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
   if (!area) {
     const actor = await requirePeerAdviserPage();
     return <PortalShell area="home" preview={false} showTasks>
-      <PortalOverview db={getDb()} actor={actor} />
+      <PortalOverviewErrorBoundary>
+        <Suspense fallback={<PortalOverviewLoading name={actor.user.name} />}>
+          <PortalOverview db={getDb()} actor={actor} />
+        </Suspense>
+      </PortalOverviewErrorBoundary>
     </PortalShell>;
   }
   if (area === "scheduler" && screen.length === 1) {
@@ -69,24 +74,23 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
     </PortalShell>;
   }
 
-  if (process.env.NODE_ENV !== "development") notFound();
-  if (area === "preview" && screen.length === 1) return <AdviserDesk area="home" />;
-  if (area === "tasks-preview" && screen.length <= 2) {
-    if (itemId && !["peer-advisers", "officers", "student-assistants"].includes(itemId)) notFound();
-    const { view, task, role } = await searchParams;
-    return <AdviserDesk area="tasks" tasksPrototype={{
-      boardId: itemId,
-      view: view === "focus" ? "focus" : "board",
-      taskId: typeof task === "string" ? task : undefined,
-      role: role === "assistant" || role === "administrator" ? role : "peer",
-    }} />;
+  if (process.env.NODE_ENV === "development") {
+    if (area === "preview" && screen.length === 1) return <AdviserDesk area="home" />;
+    if (area === "tasks-preview" && screen.length <= 2) {
+      if (itemId && !["peer-advisers", "officers", "student-assistants"].includes(itemId)) notFound();
+      const { view, task, role } = await searchParams;
+      return <AdviserDesk area="tasks" tasksPrototype={{
+        boardId: itemId,
+        view: view === "focus" ? "focus" : "board",
+        taskId: typeof task === "string" ? task : undefined,
+        role: role === "assistant" || role === "administrator" ? role : "peer",
+      }} />;
+    }
+    if (area === "profile" && screen.length === 1) return <AdviserDesk area="profile" profileEditor={await readCurrentProfileEditor()} />;
+    if (area === "scheduler-preview" && screen.length === 1) {
+      const { request } = await searchParams;
+      return <AdviserDesk area="scheduler" requestId={typeof request === "string" ? request : undefined} />;
+    }
   }
-  if (screen.length !== 1) notFound();
-  if (area === "profile") return <AdviserDesk area="profile" profileEditor={await readCurrentProfileEditor()} />;
-  if (area === "scheduler-preview") {
-    const { request } = await searchParams;
-    return <AdviserDesk area="scheduler" requestId={typeof request === "string" ? request : undefined} />;
-  }
-  if (area === "directory" || area === "me") return <AdviserDesk area={area} />;
   notFound();
 }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { and, eq } from "drizzle-orm";
-import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, courses, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, users } from "@/lib/db/schema";
+import { adminAuditLog, adviseeContacts, advisingNotes, advisingRequests, advisingRequestSlots, courses, kitVersions, peerAdviserAvailability, peerAdviserCourses, peerAdvisers, teachingKits, users } from "@/lib/db/schema";
 import { createTestDb } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
@@ -78,18 +78,50 @@ beforeEach(() => {
 });
 
 describe("Portal Home", () => {
-  it("shows the signed-in adviser's claimed requests and excludes other claimants", async () => {
+  it("returns a 404 to signed-out and plain Users", async () => {
+    const { default: PortalPage } = await import("@/app/portal/[[...screen]]/page");
+    const openHome = () => PortalPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) });
+    await expect(openHome()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+    await signIn("una");
+    await expect(openHome()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  });
+
+  it("shows only the viewer's active claimed requests and approved Teaching Kits for their Courses", async () => {
     const { PortalOverview } = await import("@/components/portal/portal-overview");
     const mine = await seedRequest({ topic: "My Portal session", claimedByUserId: "amy", claimedAt: 1_700_000_000 });
+    const rescheduled = await seedRequest({ topic: "My rescheduled session", claimedByUserId: "amy", claimedAt: 1_700_000_000, status: "rescheduled" });
     await seedRequest({ topic: "Another Portal session", claimedByUserId: "ben", claimedAt: 1_700_000_000 });
+    await seedRequest({ topic: "My completed session", claimedByUserId: "amy", claimedAt: 1_700_000_000, status: "done" });
+    await t.db.insert(courses).values([{ code: "HOME101", title: "My Course" }, { code: "HOME102", title: "Other Course" }]);
+    await t.db.insert(peerAdviserCourses).values({ userId: "amy", courseCode: "HOME101" });
+    await t.db.insert(teachingKits).values([
+      { id: "my-approved-kit", courseCode: "HOME101", academicYear: 2026, term: 1 },
+      { id: "other-approved-kit", courseCode: "HOME102", academicYear: 2026, term: 1 },
+      { id: "my-draft-kit", courseCode: "HOME101", academicYear: 2026, term: 2 },
+    ]);
+    await t.db.insert(kitVersions).values([
+      { id: "my-approved-version", kitId: "my-approved-kit", title: "My approved Teaching Kit", status: "approved", reviewedAt: 1_700_000_000, authorUserId: "ben" },
+      { id: "other-approved-version", kitId: "other-approved-kit", title: "Other approved Teaching Kit", status: "approved", reviewedAt: 1_700_000_000, authorUserId: "amy" },
+      { id: "my-draft-version", kitId: "my-draft-kit", title: "My pending Kit Draft", authorUserId: "amy" },
+    ]);
+    await t.db.update(teachingKits).set({ currentVersionId: "my-approved-version" }).where(eq(teachingKits.id, "my-approved-kit"));
+    await t.db.update(teachingKits).set({ currentVersionId: "other-approved-version" }).where(eq(teachingKits.id, "other-approved-kit"));
+
     const page = await PortalOverview({
       db: t.db,
       actor: { user: { id: "amy", googleSub: "sub-amy", name: "Amy" }, isPeerAdviser: true, isAdministrator: false },
     });
     const html = renderToStaticMarkup(page);
     expect(html).toContain("My Portal session");
-    expect(html).toContain(`manage=1&amp;request=${mine}`);
+    expect(html).toContain("My rescheduled session");
+    expect(html).toContain("manage=1&amp;request=" + mine);
+    expect(html).toContain("manage=1&amp;request=" + rescheduled);
+    expect(html).toContain("My approved Teaching Kit");
+    expect(html).toContain("/portal/kits/my-approved-kit");
     expect(html).not.toContain("Another Portal session");
+    expect(html).not.toContain("My completed session");
+    expect(html).not.toContain("Other approved Teaching Kit");
+    expect(html).not.toContain("My pending Kit Draft");
   });
 });
 

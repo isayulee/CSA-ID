@@ -42,7 +42,7 @@ export default function Home() {
           <div className="shell mechanismGrid">
             <div>
               <h2>Prepare for your next session</h2>
-              <p>The private Portal is in development. It will give approved Peer Advisers a place to find Teaching Kits and coordinate Advising Requests.</p>
+              <p>Approved Peer Advisers can use the private Portal to find Teaching Kits and coordinate Advising Requests.</p>
             </div>
             <ol className="stepList">
               <li><span>01</span><div><h3>Sign in with Google</h3><p>Open your Draft Profile. Administrators can sign in the same way to review Abuse Reports.</p></div></li>

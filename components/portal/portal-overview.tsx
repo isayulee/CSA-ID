@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
 import { advisingRequests, kitVersions, peerAdviserCourses, teachingKits } from "@/lib/db/schema";
 import type { PortalActor, PortalDb } from "@/lib/portal/access";
@@ -9,20 +9,30 @@ import { AdviserDeskGreeting } from "./adviser-desk-chrome";
 import { statuses } from "./model";
 import styles from "./adviser-desk.module.css";
 
+export function PortalOverviewLoading({ name }: { name: string }) {
+  return <>
+    <AdviserDeskGreeting name={name} />
+    <p role="status">Loading Adviser Desk…</p>
+  </>;
+}
+
 export async function PortalOverview({ db, actor }: { db: PortalDb; actor: PortalActor }) {
   const [kits, projects, requests] = await Promise.all([
     db.select({ id: teachingKits.id, title: kitVersions.title, course: teachingKits.courseCode })
       .from(peerAdviserCourses)
       .innerJoin(teachingKits, eq(teachingKits.courseCode, peerAdviserCourses.courseCode))
       .innerJoin(kitVersions, eq(kitVersions.id, teachingKits.currentVersionId))
-      .where(eq(peerAdviserCourses.userId, actor.user.id))
+      .where(and(eq(peerAdviserCourses.userId, actor.user.id), eq(kitVersions.status, "approved")))
       .orderBy(desc(teachingKits.academicYear), desc(teachingKits.term), asc(teachingKits.id))
       .limit(5),
     listProjects(db, actor),
     db.select({
       id: advisingRequests.id, topic: advisingRequests.topic, course: advisingRequests.courseText,
       code: advisingRequests.courseCode, date: advisingRequests.scheduledOn, status: advisingRequests.status,
-    }).from(advisingRequests).where(eq(advisingRequests.claimedByUserId, actor.user.id))
+    }).from(advisingRequests).where(and(
+      eq(advisingRequests.claimedByUserId, actor.user.id),
+      inArray(advisingRequests.status, ["pending", "rescheduled"]),
+    ))
       .orderBy(desc(advisingRequests.submittedAt), asc(advisingRequests.id)).limit(5),
   ]);
 
@@ -41,7 +51,7 @@ export async function PortalOverview({ db, actor }: { db: PortalDb; actor: Porta
               <small>{[request.code || request.course, request.date, statuses[request.status]].filter(Boolean).join(" · ")}</small>
             </Link>
           </li>)}
-        </ul> : <p>No claimed Advising Requests yet.</p>}
+        </ul> : <p>No active claimed Advising Requests.</p>}
       </section>
       <section aria-labelledby="overview-kits">
         <div className={styles.sectionTitle}>

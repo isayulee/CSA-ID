@@ -71,7 +71,7 @@ export function PortalShell({ area, preview, showTasks = false, children }: { ar
             <Link className={styles.iconButton} href="/dashboard" aria-label="Open Profile editor"><Icon name="profile" /></Link>
           </div>
         </header>
-        <main id="portal-main" className={styles.main}>
+        <main id="portal-main" tabIndex={-1} className={styles.main}>
           {area === "profile" ? <div className={styles.profileWorkspace}>{children}</div> : children}
         </main>
       </div>
