@@ -66,8 +66,10 @@ export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
   const { change, busy, clearStatus, status, statusTarget } = useTaskChanges();
   const [editing, setEditing] = useState(false);
   const canEdit = projects.some((project) => project.manage);
-  function moveBoard(boardId: string, label: string, direction: -1 | 1) {
-    return change("structure", { action: "move-board", boardId, direction }, {
+  function moveBoard(expectedOrder: string[], index: number, label: string, direction: -1 | 1) {
+    const boardId = expectedOrder[index];
+    const afterBoardId = expectedOrder[index + (direction < 0 ? -2 : 1)] ?? null;
+    return change("boards/move", { boardId, afterBoardId, expectedOrder }, {
       feedback: { target: boardId, success: `${label} moved ${direction === -1 ? "up" : "down"}.` },
     });
   }
@@ -99,9 +101,9 @@ export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
                   aria-label={isDefaultName ? undefined : accessibleName}>{label}</Link>
                 {editing && project.manage && project.boards.length > 1 && <div className={styles.controls}>
                   <button disabled={busy || index === 0} aria-label={`Move Board up, ${accessibleName}`}
-                    onClick={() => moveBoard(board.id, label, -1)}>Move Board up</button>
+                    onClick={() => moveBoard(project.boards.map((item) => item.id), index, label, -1)}>Move Board up</button>
                   <button disabled={busy || index === project.boards.length - 1} aria-label={`Move Board down, ${accessibleName}`}
-                    onClick={() => moveBoard(board.id, label, 1)}>Move Board down</button>
+                    onClick={() => moveBoard(project.boards.map((item) => item.id), index, label, 1)}>Move Board down</button>
                 </div>}
                 {statusTarget === board.id && <div className={styles.projectFeedback}>{status}</div>}
               </li>;
@@ -109,7 +111,7 @@ export function TasksProjects({ projects }: { projects: ProjectSummary[] }) {
           </ul> : <p>No Boards in this Project.</p>}
           {project.manage && <div className={styles.projectEditor} hidden={!editing}>
             <NameForm label="Board name" button="Create Board" maxLength={64} disabled={busy} primary
-              submit={(name) => change("structure", { action: "create-board", projectId: project.id, name }, {
+              submit={(name) => change("boards/create", { projectId: project.id, name }, {
                 feedback: { target: project.id, success: `Created ${name}.` },
               })} />
             {statusTarget === project.id && <div className={styles.projectFeedback}>{status}</div>}
@@ -257,8 +259,10 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
     setDragging(null);
     setDropColumn(null);
   }
-  function structure(action: string, fields: object = {}, nextPage?: string) {
-    return change("structure", { action, boardId: board.id, ...fields }, { nextPage });
+  function moveColumn(index: number, direction: -1 | 1) {
+    const expectedOrder = columns.map((column) => column.id);
+    const afterColumnId = expectedOrder[index + (direction < 0 ? -2 : 1)] ?? null;
+    return change("columns/move", { columnId: expectedOrder[index], afterColumnId, expectedOrder });
   }
   function move(task: BoardTask, columnId: string, afterTaskId: string | null, dropPosition?: Point) {
     const focusedCard = document.activeElement?.closest("[data-task-move]")?.closest(cardSelector);
@@ -289,11 +293,11 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
       <p>{project.name}</p>
       {manage && <div className={styles.boardControls}>
         <NameForm label="Board name" button="Rename Board" initial={board.name} maxLength={64} disabled={busy}
-          submit={(name) => structure("rename-board", { name })} />
+          submit={(name) => change("boards/rename", { boardId: board.id, name })} />
         <NameForm label="Column name" button="Add Column" maxLength={32} disabled={busy} primary
-          submit={(name) => structure("add-column", { name })} />
+          submit={(name) => change("columns/create", { boardId: board.id, name })} />
         <button className={styles.quiet} disabled={busy} onClick={() => {
-          if (window.confirm("Archive this Board?")) void structure("archive-board", {}, "/portal/tasks");
+          if (window.confirm("Archive this Board?")) void change("boards/archive", { boardId: board.id, archived: true }, { nextPage: "/portal/tasks" });
         }}>Archive Board</button>
       </div>}
       {(board.archived || project.archived) && <p>{project.archived ? "Archived Project" : "Archived Board"}</p>}
@@ -315,14 +319,14 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
         {manage && <details className={styles.taskForm}>
           <summary>Edit Column</summary>
           <NameForm label="Column name" button="Rename Column" initial={column.name} maxLength={32} disabled={busy}
-            submit={(name) => structure("rename-column", { columnId: column.id, name })} />
+            submit={(name) => change("columns/rename", { columnId: column.id, name })} />
           <div className={styles.controls}>
-            <button disabled={busy || index === 0} onClick={() => structure("move-column", { columnId: column.id, direction: -1 })}>Move Column left</button>
-            <button disabled={busy || index === columns.length - 1} onClick={() => structure("move-column", { columnId: column.id, direction: 1 })}>Move Column right</button>
+            <button disabled={busy || index === 0} onClick={() => moveColumn(index, -1)}>Move Column left</button>
+            <button disabled={busy || index === columns.length - 1} onClick={() => moveColumn(index, 1)}>Move Column right</button>
             {!column.isDone && <>
-              <button disabled={busy} onClick={() => structure("done-column", { columnId: column.id })}>Mark as Done Column</button>
+              <button disabled={busy} onClick={() => change("columns/done", { columnId: column.id })}>Mark as Done Column</button>
               <button disabled={busy} onClick={() => {
-                if (window.confirm("Delete this Column?")) void structure("delete-column", { columnId: column.id });
+                if (window.confirm("Delete this Column?")) void change("columns/delete", { columnId: column.id });
               }}>Delete Column</button>
             </>}
           </div>

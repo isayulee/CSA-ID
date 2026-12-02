@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "af0a009e-4c96-4a66-97a8-3e4ede4a7d06",
+  "id": "65f80451-c16b-49ea-b13f-8ab6bd292a66",
   "prevId": "52b22522-769a-4b9f-a936-9ad0d5ff5d2d",
   "tables": {
     "abuse_reports": {
@@ -201,11 +201,11 @@
       "checkConstraints": {
         "admin_audit_log_action_check": {
           "name": "admin_audit_log_action_check",
-          "value": "\"admin_audit_log\".\"action\" in (\n    'suspend', 'unsuspend', 'remove_images',\n    'resolve_report', 'dismiss_report',\n    'approve_peer_adviser', 'revoke_peer_adviser', 'update_peer_adviser',\n    'assign_advising_request',\n    'approve_kit_draft', 'reject_kit_draft',\n    'update_course', 'merge_course', 'delete_course',\n    'add_campus'\n  )"
+          "value": "\"admin_audit_log\".\"action\" in (\n    'suspend', 'unsuspend', 'remove_images',\n    'resolve_report', 'dismiss_report',\n    'approve_peer_adviser', 'revoke_peer_adviser', 'update_peer_adviser',\n    'assign_advising_request',\n    'approve_kit_draft', 'reject_kit_draft',\n    'update_course', 'merge_course', 'delete_course',\n    'add_campus',\n    'create_project', 'rename_project', 'archive_project', 'update_project_members'\n  )"
         },
         "admin_audit_log_target_type_check": {
           "name": "admin_audit_log_target_type_check",
-          "value": "\"admin_audit_log\".\"target_type\" in ('profile', 'abuse_report', 'user', 'advising_request', 'kit_version', 'course', 'campus')"
+          "value": "\"admin_audit_log\".\"target_type\" in ('profile', 'abuse_report', 'user', 'advising_request', 'kit_version', 'course', 'campus', 'project')"
         },
         "admin_audit_log_target_id_check": {
           "name": "admin_audit_log_target_id_check",
@@ -221,7 +221,7 @@
         },
         "admin_audit_log_target_matches_action_check": {
           "name": "admin_audit_log_target_matches_action_check",
-          "value": "\"admin_audit_log\".\"target_type\" = case\n    when \"admin_audit_log\".\"action\" in ('suspend', 'unsuspend', 'remove_images') then 'profile'\n    when \"admin_audit_log\".\"action\" in ('resolve_report', 'dismiss_report') then 'abuse_report'\n    when \"admin_audit_log\".\"action\" in ('approve_peer_adviser', 'revoke_peer_adviser', 'update_peer_adviser') then 'user'\n    when \"admin_audit_log\".\"action\" = 'assign_advising_request' then 'advising_request'\n    when \"admin_audit_log\".\"action\" in ('approve_kit_draft', 'reject_kit_draft') then 'kit_version'\n    when \"admin_audit_log\".\"action\" in ('update_course', 'merge_course', 'delete_course') then 'course'\n    when \"admin_audit_log\".\"action\" = 'add_campus' then 'campus'\n  end"
+          "value": "\"admin_audit_log\".\"target_type\" = case\n    when \"admin_audit_log\".\"action\" in ('suspend', 'unsuspend', 'remove_images') then 'profile'\n    when \"admin_audit_log\".\"action\" in ('resolve_report', 'dismiss_report') then 'abuse_report'\n    when \"admin_audit_log\".\"action\" in ('approve_peer_adviser', 'revoke_peer_adviser', 'update_peer_adviser') then 'user'\n    when \"admin_audit_log\".\"action\" = 'assign_advising_request' then 'advising_request'\n    when \"admin_audit_log\".\"action\" in ('approve_kit_draft', 'reject_kit_draft') then 'kit_version'\n    when \"admin_audit_log\".\"action\" in ('update_course', 'merge_course', 'delete_course') then 'course'\n    when \"admin_audit_log\".\"action\" = 'add_campus' then 'campus'\n    when \"admin_audit_log\".\"action\" in ('create_project', 'rename_project', 'archive_project', 'update_project_members') then 'project'\n  end"
         }
       }
     },
@@ -1723,14 +1723,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "(unixepoch())"
-        },
-        "course_categories": {
-          "name": "course_categories",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
         },
         "student_assistant": {
           "name": "student_assistant",

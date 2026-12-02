@@ -14,10 +14,8 @@ This app gives each Mapúa CSA Peer Adviser a Published Profile at `/id/<slug>`,
 
 ## Frontend work and previews
 
-- Use the implemented **Adviser Desk** frontend for every Portal UI ticket and preview. The live shell is `components/portal/portal-shell.tsx`, backed by `components/portal/adviser-desk-chrome.tsx` and `components/portal/adviser-desk.module.css`. Commit `de66e55` introduced this wiring. Use the latest verified implementation, including subsequent fixes. Apply the current Portal UI tickets to that implementation.
-- Create or refresh the ticket worktree from the latest `main`, then check its commit and the actual route before editing. Run `git log -1 --oneline` and `git grep -n -e adviser-desk-chrome -e 'aria-label="Adviser Desk"' HEAD -- components/portal/portal-shell.tsx`. Expect both matches in the committed shell. Then trace the ticket route to confirm it mounts that shell. A branch name, a stylesheet, or a prototype route alone does not establish that the implemented frontend is present.
-- If the ticket worktree lacks the implemented shell, integrate the verified Adviser Desk branch before editing the Portal UI. If the verified source is unavailable, report the missing branch or commit.
-- Start the preview from the verified ticket checkout. After local demo sign-in, open the actual route named in the ticket, such as `/portal/tasks`, `/portal/scheduler`, `/portal/me`, `/portal/kits`, or `/dashboard` for Profile. Confirm that `nav[aria-label="Adviser Desk"]` is visible and exercise the requested behavior before sharing the URL. Record the checkout commit and tested route with the preview.
+- Start Portal UI ticket worktrees from the latest `main` and build on the Adviser Desk shell in `components/portal/portal-shell.tsx`.
+- Sign in to the local demo from the ticket worktree. Open the actual route you changed, confirm `nav[aria-label="Adviser Desk"]` is visible, and exercise the requested behavior. Record the tested route and commit with the preview.
 
 ## Before you write code
 

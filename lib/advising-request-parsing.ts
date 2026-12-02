@@ -1,4 +1,5 @@
 import { HOURS, type Hour, type HourSlot, type Weekday } from "@/lib/advising-slots";
+import { manilaDate } from "@/lib/manila-date";
 
 // Letters, digits, an optional hyphenated number, then an optional single letter: MATH146, math 146, CHM11-3L, COE60-L.
 const COURSE_CODE = /\b([a-z]+)\s*(\d+(?:-\d+)?(?:-?[a-z]\b)?)/gi;
@@ -67,15 +68,12 @@ function calendarDay(year: number, month: number, day: number): ReadDay | null {
   return { weekday: (date.getUTCDay() || 7) as DayOfWeek, onDate: date.toISOString().slice(0, 10) };
 }
 
-// Asia/Manila is UTC+8 and has no daylight saving time.
-const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 const HALF_YEAR_MS = 183 * 24 * 60 * 60 * 1000;
 
 /** A date with no year is the one within half a year on or after the submission date in Manila, or null. */
 function upcomingCalendarDay(month: number, day: number, submittedAt: Date): ReadDay | null {
-  const manila = submittedAt.getTime() + MANILA_OFFSET_MS;
-  const submittedOn = new Date(manila).toISOString().slice(0, 10);
-  const latest = new Date(manila + HALF_YEAR_MS).toISOString().slice(0, 10);
+  const submittedOn = manilaDate(submittedAt.getTime());
+  const latest = manilaDate(submittedAt.getTime() + HALF_YEAR_MS);
   const year = Number(submittedOn.slice(0, 4));
   return (
     [year, year + 1]
