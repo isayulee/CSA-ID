@@ -1,0 +1,16 @@
+### intake first run
+ready: http://localhost:3203  pid=3166  evidence=/c/Users/Pocoyo/Desktop/coding/CSA-ID-203/.verify-runs/20261203-171608
+200
+{"received":3,"imported":2,"duplicates":0,"rejected":[{"row":2,"error":"timestamp is not a date; email is empty"}],"failed":[]}
+run dir kept: /c/Users/Pocoyo/Desktop/coding/CSA-ID-203/.verify-runs/20261203-171608
+### intake again (duplicates)
+200
+{"received":3,"imported":0,"duplicates":2,"rejected":[{"row":2,"error":"timestamp is not a date; email is empty"}],"failed":[]}
+### wrong secret
+{"error":"Unauthorized"} 401
+        "status": "pending",
+        "campus_id": "intramuros",
+        "full_name": "Verify Advisee One"
+        "status": "pending",
+        "campus_id": "makati",
+        "full_name": "Verify Advisee Two"

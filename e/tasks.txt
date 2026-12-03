@@ -1,0 +1,13 @@
+role: sa  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: student_assistant=1  ADMIN_GOOGLE_SUBS: <unset>
+role: sa  sub: local-second  user: dd51da7ab114d066b4c47d269acfc9b1  peer_advisers row: student_assistant=1  ADMIN_GOOGLE_SUBS: <unset>
+## tasks (both SA; B member, A not)  2026-12-03T17:34:44+08:00
+tsk-b-create  POST /api/portal/tasks/create -> 201  {"task":{"id":"8b08062c-1eec-404a-9767-441637e81144","columnId":"1e818711-540f-4e7d-a56a-92b120fd2ea3","title":"Verify task from B","description":"","dueOn":null,"position":1024,"version":1,"assignees
+  B /portal/tasks/<board> -> 200
+  B page shows task: 1
+-- owner scoping: A (SA, not a member)
+tsk-a-board  GET /api/portal/tasks/boards/cf53d30f-d7ec-4caf-adcf-8ae8520570d5 -> 404
+  A /portal/tasks/<board> -> 404
+  A page shows task: 0
+tsk-a-create  POST /api/portal/tasks/create -> 404  {"error":"Not found"}
+tsk-a-delete  POST /api/portal/tasks/delete -> 404  {"error":"Not found"}
+  row {"title":"Verify task from B"}

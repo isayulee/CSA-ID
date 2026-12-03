@@ -1,0 +1,41 @@
+## tasks  2026-12-03T17:33:14+08:00   project=2500ae1a-2b4c-44ba-ae92-3d93cf19b8d4 board=cf53d30f-d7ec-4caf-adcf-8ae8520570d5 column=1e818711-540f-4e7d-a56a-92b120fd2ea3
+-- B is the member
+tsk-b-projects  GET /api/portal/tasks/projects -> 200
+  B lists project: 1
+tsk-b-create  POST /api/portal/tasks/create -> 403  {"error":"Only a Student Assistant or an Administrator can change Tasks"}
+tsk-b-board  GET /api/portal/tasks/boards/cf53d30f-d7ec-4caf-adcf-8ae8520570d5 -> 200
+  B board shows task: 0
+  B /portal/tasks/2500ae1a-2b4c-44ba-ae92-3d93cf19b8d4 -> 404
+-- owner scoping: A (Peer Adviser, not a member)
+tsk-a-projects  GET /api/portal/tasks/projects -> 200
+  A lists project: 0
+tsk-a-project  GET /api/portal/tasks/projects/2500ae1a-2b4c-44ba-ae92-3d93cf19b8d4 -> 404
+tsk-a-board  GET /api/portal/tasks/boards/cf53d30f-d7ec-4caf-adcf-8ae8520570d5 -> 404
+  A /portal/tasks/2500ae1a-2b4c-44ba-ae92-3d93cf19b8d4 -> 404
+tsk-a-create  POST /api/portal/tasks/create -> 404  {"error":"Not found"}
+tsk-a-delete  POST /api/portal/tasks/delete -> 400  {"error":"Too small: expected string to have >=1 characters"}
+  row {"tasks_on_board":0}
+## teaching-kits  2026-12-03T17:33:29+08:00
+kit-a-draft  POST /api/portal/kit-drafts -> 200  {"ok":true,"kitId":"dd03c37e-5e06-41b6-90ab-975a04b76cae","versionId":"4f3c4934-3cac-4c21-9add-75665440df7a"}
+  kit=dd03c37e-5e06-41b6-90ab-975a04b76cae version=4f3c4934-3cac-4c21-9add-75665440df7a
+kit-a-list  GET /api/portal/kits -> 200
+  A sees own Kit Draft: 1
+-- owner scoping: B on A's pending Kit Draft
+kit-b-list  GET /api/portal/kits -> 200
+  B sees A's Kit Draft in list: 0
+kit-b-read  GET /api/portal/kits/dd03c37e-5e06-41b6-90ab-975a04b76cae -> 404
+  B sees A's Kit Draft in kit read: 0
+  B kit page HTML has draft: 0
+kit-b-edit  POST /api/portal/kit-drafts -> 409  {"error":"This Kit Draft has already been reviewed"}
+  row {"title":"Verify Kit by A","status":"pending","by_a":1}
+## directory-settings  2026-12-03T17:33:41+08:00
+set-a-courses  POST /api/portal/me/courses -> 200  {"ok":true}
+set-a-hours  POST /api/portal/me/availability -> 200  {"ok":true}
+set-b-courses  POST /api/portal/me/courses -> 200  {"ok":true}
+-- owner scoping: B's write changed only B's rows
+  row {"is_a":1,"course_code":"CS101"}
+  row {"is_a":0,"course_code":"MATH146"}
+dir-b  GET /api/portal/directory -> 200
+  B's Directory lists A: 1
+me-b  GET /api/portal/me -> 200
+  B's /me shows A's CS101: 0

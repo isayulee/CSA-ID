@@ -1,0 +1,56 @@
+## portal-access  2026-12-03T17:29:22+08:00
+role: user  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: none  ADMIN_GOOGLE_SUBS: <unset>
+  user /portal -> 404
+  user /portal/kits -> 404
+  user /portal/directory -> 404
+  user /portal/me -> 404
+  user /admin -> 404
+  user /admin/kit-drafts -> 200
+  user /api/portal/me -> 403
+  user /api/admin/kit-drafts -> 403
+role: peer-adviser  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: student_assistant=0  ADMIN_GOOGLE_SUBS: <unset>
+  peer-adviser /portal -> 200
+  peer-adviser /portal/kits -> 200
+  peer-adviser /portal/directory -> 200
+  peer-adviser /portal/me -> 200
+  peer-adviser /admin -> 404
+  peer-adviser /admin/kit-drafts -> 200
+  peer-adviser /api/portal/me -> 200
+  peer-adviser /api/admin/kit-drafts -> 403
+role: admin  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: none  ADMIN_GOOGLE_SUBS: local-demo
+  admin /portal -> 200
+  admin /portal/kits -> 200
+  admin /portal/directory -> 200
+  admin /portal/me -> 200
+  admin /admin -> 200
+  admin /admin/kit-drafts -> 200
+  admin /api/portal/me -> 200
+  admin /api/admin/kit-drafts -> 200
+-- second User (plain) while demo is Administrator
+role: user  sub: local-second  user: dd51da7ab114d066b4c47d269acfc9b1  peer_advisers row: none  ADMIN_GOOGLE_SUBS: local-demo
+  B /portal -> 404
+  B /admin -> 404
+  B /api/portal/me -> 403
+  B /api/admin/kit-drafts -> 403
+## admin  2026-12-03T17:30:53+08:00
+-- Peer Adviser approval: approve B, then revoke
+adm-approve  POST /api/admin/peer-advisers/approve -> 200  {"ok":true}
+  row {"campus_id":"makati"}
+adm-revoke  POST /api/admin/peer-advisers/revoke -> 200  {"ok":true}
+  row {"b_rows":0}
+-- Abuse Report on B's Profile: dismiss, then suspend and lift
+adm-close  POST /api/admin/reports/close -> 200  {"ok":true,"slug":null}
+  row {"status":"dismissed"}
+adm-suspend  POST /api/admin/suspend -> 200  {"ok":true,"slug":null}
+  row {"status":"suspended"}
+adm-unsuspend  POST /api/admin/unsuspend -> 200  {"ok":true,"slug":null}
+  row {"status":"draft"}
+-- Tasks setup while Administrator: Project with only B as member
+role: peer-adviser  sub: local-second  user: dd51da7ab114d066b4c47d269acfc9b1  peer_advisers row: student_assistant=0  ADMIN_GOOGLE_SUBS: local-demo
+tsk-project  POST /api/admin/projects/create -> 200  {"ok":true,"projectId":"2500ae1a-2b4c-44ba-ae92-3d93cf19b8d4"}
+  project=2500ae1a-2b4c-44ba-ae92-3d93cf19b8d4
+-- owner scoping: B (Peer Adviser, not an Administrator) on Administrator actions
+adm-b-approve  POST /api/admin/peer-advisers/approve -> 401  {"error":"Unauthorized"}
+adm-b-suspend  POST /api/admin/suspend -> 401  {"error":"Unauthorized"}
+adm-b-reports  GET /api/admin/kit-drafts -> 403
+role: peer-adviser  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: student_assistant=0  ADMIN_GOOGLE_SUBS: <unset>

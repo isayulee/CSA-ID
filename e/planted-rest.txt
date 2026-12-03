@@ -1,0 +1,33 @@
+warning: in the working copy of 'lib/portal/tasks.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/portal/tasks.ts', LF will be replaced by CRLF the next time Git touches it
+### PLANTED (Tasks membership check removed): if (false) return null; // PLANTED
+p-tsk-a-board  GET /api/portal/tasks/boards/cf53d30f-d7ec-4caf-adcf-8ae8520570d5 -> 200
+  A (not a member) sees B's task: 1
+### reverted
+p-tsk-a-board  GET /api/portal/tasks/boards/cf53d30f-d7ec-4caf-adcf-8ae8520570d5 -> 404
+  A (not a member) sees B's task: 0
+warning: in the working copy of 'lib/portal/kits.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/portal/kits.ts', LF will be replaced by CRLF the next time Git touches it
+### PLANTED (Kit Draft list not scoped to author): .where(and(inArray(kitVersions.status, ["pending", "rejected"])))
+p-kit-b-list  GET /api/portal/kits -> 200
+  B sees A's Kit Draft in list: 1
+### reverted
+p-kit-b-list  GET /api/portal/kits -> 200
+  B sees A's Kit Draft in list: 0
+warning: in the working copy of 'lib/portal/me.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/portal/me.ts', LF will be replaced by CRLF the next time Git touches it
+### PLANTED (Settings course save deletes every User's Courses): db.delete(peerAdviserCourses),
+p-set-b  POST /api/portal/me/courses -> 200  {"ok":true}
+  row {"a_courses":0}
+### reverted
+p-set-b  POST /api/portal/me/courses -> 200  {"ok":true}
+  row {"a_courses":1}
+role: user  sub: local-second  user: dd51da7ab114d066b4c47d269acfc9b1  peer_advisers row: none  ADMIN_GOOGLE_SUBS: <unset>
+### PLANTED (isAdministrator true for everyone)
+  plain B /portal -> 200
+  plain B /admin -> 200
+  plain B /api/admin/kit-drafts -> 403
+### reverted
+  plain B /portal -> 404
+  plain B /admin -> 404
+  plain B /api/admin/kit-drafts -> 403

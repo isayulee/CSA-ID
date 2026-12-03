@@ -1,0 +1,35 @@
+## scheduler  2026-12-03T17:21:31+08:00
+role: peer-adviser  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: student_assistant=0  ADMIN_GOOGLE_SUBS: <unset>
+role: peer-adviser  sub: local-second  user: dd51da7ab114d066b4c47d269acfc9b1  peer_advisers row: student_assistant=0  ADMIN_GOOGLE_SUBS: <unset>
+R1=ed0dd30f-03a8-4125-b635-fa7be1e848e8
+sch-list-a  GET /api/portal/advising-requests?status=pending -> 200
+  R1 listed for A
+sch-claim-a  POST /api/portal/advising-requests/claim -> 200  {"ok":true}
+sch-claim-b-lost  POST /api/portal/advising-requests/claim -> 409  {"error":"Another Peer Adviser already claimed this request"}
+sch-read-a  GET /api/portal/advising-requests/ed0dd30f-03a8-4125-b635-fa7be1e848e8 -> 200
+  A sees advisee name: 1
+-- owner scoping: B (another Peer Adviser) on A's claimed request
+sch-read-b  GET /api/portal/advising-requests/ed0dd30f-03a8-4125-b635-fa7be1e848e8 -> 200
+  advisee name/email in B API body: 0
+  advisee name/email in B HTML: 0
+  advisee name/email in B RSC: 0
+sch-note-b  POST /api/portal/advising-requests/notes -> 403  {"error":"Only the Peer Adviser who claimed this request, or an Administrator, can change it"}
+sch-giveback-b  POST /api/portal/advising-requests/give-back -> 403  {"error":"Only the Peer Adviser who claimed this request can give it back"}
+sch-update-b  POST /api/portal/advising-requests/update -> 403  {"error":"Only the Peer Adviser who claimed this request, or an Administrator, can change it"}
+  row {"claimed_by_user_id":"f66b4156-09e7-4d85-86d7-7c16f94fc887","status":"pending","notes":0}
+-- A works the request
+sch-note-a  POST /api/portal/advising-requests/notes -> 200  {"noteId":"f4019666-a0b3-4231-8a27-866e902b6349"}
+sch-giveback-a  POST /api/portal/advising-requests/give-back -> 200  {"ok":true}
+  row {"claimed_by_user_id":null,"status":"pending"}
+-- Administrator assigns R1 to B
+sch-assign-pa  POST /api/admin/advising-requests/assign -> 401  {"error":"Unauthorized"}
+ready: http://localhost:3203  pid=4378  evidence=/c/Users/Pocoyo/Desktop/coding/CSA-ID-203/.verify-runs/20261203-171608
+role: admin  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: none  ADMIN_GOOGLE_SUBS: local-demo
+sch-assign-admin  POST /api/admin/advising-requests/assign -> 200  {"ok":true}
+  row {"assigned_to_b":1}
+ready: http://localhost:3203  pid=4517  evidence=/c/Users/Pocoyo/Desktop/coding/CSA-ID-203/.verify-runs/20261203-171608
+role: peer-adviser  sub: local-demo  user: f66b4156-09e7-4d85-86d7-7c16f94fc887  peer_advisers row: student_assistant=0  ADMIN_GOOGLE_SUBS: <unset>
+A sees advisee: html=1 rsc=0 api=1
+B sees advisee: html=0 rsc=0 api=0
+A sees advisee: html=1 rsc=1 api=1
+B sees advisee: html=0 rsc=0 api=0
