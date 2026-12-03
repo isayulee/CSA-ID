@@ -25,8 +25,11 @@ const update = (body: unknown) => updateRoute.POST(post("update", body));
 const move = (body: unknown) => moveRoute.POST(post("move", body));
 const remove = (body: unknown) => deleteRoute.POST(post("delete", body));
 
+function userFixture(id: string) {
+  return { id, googleSub: `sub-${id}`, email: `${id}@example.test`, name: `${id} name` };
+}
 async function seedUser(id: string) {
-  await t.db.insert(users).values({ id, googleSub: `sub-${id}`, email: `${id}@example.test`, name: `${id} name` });
+  await t.db.insert(users).values(userFixture(id));
 }
 async function seedPeerAdviser(id: string, studentAssistant = false) {
   await seedUser(id);
@@ -302,17 +305,17 @@ describe("assignee validation", () => {
 
   it("allows 20 assignees and refuses 21", async () => {
     const id = await seedTask();
-    const ids: string[] = [];
-    for (let i = 0; i < 21; i++) {
-      await seedPeerAdviser(`bulk${i}`);
-      await t.db.insert(projectMembers).values({ projectId: "project-custom", userId: `bulk${i}` });
-      ids.push(`bulk${i}`);
-    }
+    const ids = Array.from({ length: 21 }, (_, i) => `bulk${i}`);
+    await t.db.batch([
+      t.db.insert(users).values(ids.map(userFixture)),
+      t.db.insert(peerAdvisers).values(ids.map((userId) => ({ userId, campusId: "intramuros" }))),
+      t.db.insert(projectMembers).values(ids.map((userId) => ({ projectId: "project-custom", userId }))),
+    ]);
     expect((await update({ taskId: id, version: 1, assigneeIds: ids })).status).toBe(400);
     expect(await assigneesOf(id)).toEqual([]);
     expect((await update({ taskId: id, version: 1, assigneeIds: [...ids.slice(0, 20), ids[0]] })).status).toBe(200);
     expect(await assigneesOf(id)).toHaveLength(20);
-  }, 15_000);
+  });
 });
 
 describe("stale versions", () => {
