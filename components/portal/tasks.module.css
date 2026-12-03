@@ -37,10 +37,12 @@
   color: var(--deep);
 }
 .column {
+  --card-inset: 16px;
+  position: relative;
   min-width: 0;
   border: 1px solid var(--rule);
   border-radius: 12px;
-  padding: 16px;
+  padding: var(--card-inset);
 }
 .project {
   display: grid;
@@ -116,10 +118,11 @@
   color: var(--secondary);
 }
 .task {
+  --card-inset: 12px;
   position: relative;
   display: grid;
   gap: 5px;
-  padding: 12px;
+  padding: var(--card-inset);
   border: 1px solid var(--rule);
   border-radius: 8px;
   background: var(--panel);
@@ -171,7 +174,7 @@
 .tasks button.quiet { background: transparent; }
 .tasks button:enabled:hover { background: var(--tint); }
 .tasks button.primary {
-  color: #fff8f2;
+  color: white;
   background: var(--button, var(--crimson));
   border-color: transparent;
 }
@@ -181,6 +184,41 @@
 .tasks button:disabled { opacity: .55; }
 .taskForm summary { width: fit-content; padding-block: 5px; font-weight: 600; }
 .taskForm[open] > summary { margin-bottom: 8px; }
+.column:has(> .columnEditor) > h2,
+.task:has(> .iconDisclosure) > h3 {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline-end: 50px;
+}
+.column:has(> .columnEditor) > h2 { padding-inline-end: 94px; }
+.iconDisclosure > summary {
+  position: absolute;
+  inset-block-start: var(--card-inset);
+  inset-inline-end: var(--card-inset);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text);
+  list-style: none;
+  cursor: pointer;
+}
+.iconDisclosure > summary::-webkit-details-marker { display: none; }
+.columnEditor > summary { inset-inline-end: calc(var(--card-inset) + 44px); }
+.iconDisclosure > summary:hover,
+.iconDisclosure[open] > summary {
+  border-color: var(--control);
+  background: var(--surface, var(--panel));
+  color: var(--deep);
+}
+.iconDisclosure:not([open]) { height: 0; }
+.column > .iconDisclosure:not([open]),
+.task > .iconDisclosure:not([open]) { margin-block-start: -8px; }
+.task > .iconDisclosure:not([open]) { margin-block-start: -5px; }
+.taskFormActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .columnHint { color: var(--muted); font-size: .875rem; }
 .taskFields {
   display: grid;

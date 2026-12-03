@@ -161,8 +161,16 @@ function useTaskMotion(columns: BoardData["columns"]) {
   return { boardElement, capture };
 }
 
-function TaskForm({ task, assignees, busy, submit }: {
-  task?: BoardTask; assignees: Assignee[]; busy: boolean; submit: (payload: object) => Promise<boolean>;
+function BoardActionIcon({ type }: { type: "edit" | "add" }) {
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+    {type === "add" ? <path d="M12 5v14M5 12h14" /> : <path d="m15 6 3 3M4 20l4.3-.9L20 7.4a1.4 1.4 0 0 0 0-2l-1.4-1.4a1.4 1.4 0 0 0-2 0L4.9 15.7 4 20Z" />}
+  </svg>;
+}
+
+function TaskForm({ label, task, assignees, busy, submit, onDelete }: {
+  label: string; task?: BoardTask; assignees: Assignee[]; busy: boolean;
+  submit: (payload: object) => Promise<boolean>; onDelete?: () => void;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   const assigneeIds = new Set(task?.assignees.map(({ userId }) => userId));
@@ -174,15 +182,15 @@ function TaskForm({ task, assignees, busy, submit }: {
       title: String(form.get("title")), description: String(form.get("description")),
       dueOn: form.get("dueOn") || null, assigneeIds: form.getAll("assignees"),
     });
-    if (saved && !task && details.current) {
-      element.reset();
+    if (saved && details.current) {
+      if (!task) element.reset();
       details.current.querySelector("summary")?.focus();
       details.current.open = false;
     }
   }
-  return <details className={styles.taskForm} ref={details}>
-    <summary>{task ? "Edit Task" : "Create Task"}</summary>
-    <form className={styles.taskFields} onSubmit={save}>
+  return <details className={styles.iconDisclosure} ref={details}>
+    <summary aria-label={label} title={label}><BoardActionIcon type={task ? "edit" : "add"} /></summary>
+    <form key={task?.version} className={styles.taskFields} onSubmit={save}>
       <label>Title <input name="title" required maxLength={200} defaultValue={task?.title} /></label>
       <label>Description <textarea name="description" rows={3} maxLength={4000} defaultValue={task?.description} /></label>
       <label>Due date <input name="dueOn" type="date" defaultValue={task?.dueOn ?? ""} /></label>
@@ -195,7 +203,10 @@ function TaskForm({ task, assignees, busy, submit }: {
           </label>)}
         </div> : <small>No eligible assignees</small>}
       </fieldset>
-      <button className={styles.primary} disabled={busy}>{task ? "Save Task" : "Create Task"}</button>
+      <div className={styles.taskFormActions}>
+        <button className={styles.primary} disabled={busy}>{task ? "Save Task" : "Create Task"}</button>
+        {onDelete && <button type="button" disabled={busy} onClick={onDelete}>Delete Task</button>}
+      </div>
     </form>
   </details>;
 }
@@ -271,8 +282,10 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
         onDrop={(event) => drop(event, column.id, column.tasks.filter(({ id }) => id !== dragTask.current?.task.id).at(-1)?.id ?? null)}>
         <h2 id={`column-${column.id}`}>{column.name}</h2>
         {column.isDone && <small>Done Column</small>}
-        {manage && <details className={styles.taskForm}>
-          <summary>Edit Column</summary>
+        {manage && <details className={`${styles.iconDisclosure} ${styles.columnEditor}`}>
+          <summary aria-label={`Edit Column: ${column.name}`} title={`Edit Column: ${column.name}`}>
+            <BoardActionIcon type="edit" />
+          </summary>
           <NameForm label="Column name" button="Rename Column" initial={column.name} maxLength={32} disabled={busy}
             submit={(name) => change("columns/rename", { columnId: column.id, name })} />
           <div className={styles.controls}>
@@ -289,7 +302,7 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
             Move or delete the Tasks in this Column before deleting it.
           </p>}
         </details>}
-        {manage && <TaskForm assignees={assignees} busy={busy}
+        {manage && <TaskForm label={`Add Task to ${column.name}`} assignees={assignees} busy={busy}
           submit={(fields) => change("create", { ...fields, boardId: board.id, columnId: column.id })} />}
         {column.tasks.length ? <ul>
           {column.tasks.map((task, taskIndex) => {
@@ -311,6 +324,11 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
               {task.description && <p className={styles.description}>{task.description}</p>}
               {task.dueOn && <small>Due <time dateTime={task.dueOn}>{task.dueOn}</time></small>}
               {task.assignees.length > 0 && <small>{task.assignees.map(({ name }) => name).join(", ")}</small>}
+              {manage && <TaskForm label={`Edit Task: ${task.title}`} task={task} assignees={assignees} busy={busy}
+                submit={(fields) => change("update", { ...fields, taskId: task.id, version: task.version })}
+                onDelete={() => {
+                  if (window.confirm("Delete this Task?")) void change("delete", { taskId: task.id, version: task.version });
+                }} />}
               {canMove && <details className={styles.taskForm} data-task-move>
                 <summary>Move to…</summary>
                 <div className={styles.controls}>
@@ -322,13 +340,6 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
                     onClick={() => move(task, target.id, target.tasks.at(-1)?.id ?? null)}>{target.name}</button>)}
                 </div>
               </details>}
-              {manage && <>
-                <TaskForm key={task.version} task={task} assignees={assignees} busy={busy}
-                  submit={(fields) => change("update", { ...fields, taskId: task.id, version: task.version })} />
-                <button disabled={busy} onClick={() => {
-                  if (window.confirm("Delete this Task?")) void change("delete", { taskId: task.id, version: task.version });
-                }}>Delete Task</button>
-              </>}
             </li>;
           })}
         </ul> : <p>No Tasks in this Column.</p>}
