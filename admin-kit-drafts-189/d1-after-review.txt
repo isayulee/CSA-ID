@@ -1,0 +1,10 @@
+# kit_versions
+{"id":"ae40f298-dfa3-41e0-a777-fa225003eda5","status":"approved","review_note":null,"reviewed":1}
+{"id":"v189-old","status":"approved","review_note":null,"reviewed":1}
+{"id":"v189-current","status":"rejected","review_note":"Please add the answer key for the Week 2 drills.","reviewed":1}
+{"id":"v189-stale","status":"approved","review_note":null,"reviewed":1}
+# teaching_kits
+{"id":"e74fef3c-e369-49e0-8181-1f4e2a0c1ff2","current_version_id":"v189-stale"}
+# admin_audit_log
+{"action":"reject_kit_draft","target_id":"v189-current","actor_google_sub":"verify-admin","reason":"Please add the answer key for the Week 2 drills."}
+{"action":"approve_kit_draft","target_id":"v189-stale","actor_google_sub":"verify-admin","reason":null}

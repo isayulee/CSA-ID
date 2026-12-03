@@ -1,0 +1,4 @@
+anon   status=404 cache-control=private, no-cache, no-store, max-age=0, must-revalidate robots-meta="noindex" admin-text-hits=0
+plain  status=404 cache-control=private, no-cache, no-store, max-age=0, must-revalidate robots-meta="noindex" admin-text-hits=0
+pa     status=404 cache-control=private, no-cache, no-store, max-age=0, must-revalidate robots-meta="noindex" admin-text-hits=0
+admin  status=200 cache-control=private, no-store robots-meta="noindex, nofollow" admin-text-hits=3

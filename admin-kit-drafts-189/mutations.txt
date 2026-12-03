@@ -1,0 +1,7 @@
+baseline -> Tests 8 passed (8)
+no stale flag -> Tests 1 failed | 7 passed (8)
+materials same tab -> Tests 1 failed | 7 passed (8)
+reject without note -> Tests 1 failed | 7 passed (8)
+no focus move -> Tests 2 failed | 6 passed (8)
+refresh only on success -> Tests 1 failed | 7 passed (8)
+loading.tsx added -> Tests 1 failed | 7 passed (8)
