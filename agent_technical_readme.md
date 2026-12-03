@@ -1,6 +1,6 @@
-# Digital Profile System - Agent Technical README
+# Adviser Desk - Agent Technical README
 
-This document is the implementation contract for the public Digital Profile and its management dashboard. Use the canonical domain language in [`GLOSSARY.md`](./GLOSSARY.md).
+This document is the implementation contract for Adviser Desk: the public Profile, its management dashboard, and the Portal. Use the canonical domain language in [`GLOSSARY.md`](./GLOSSARY.md).
 
 ## 1. Product Boundary
 

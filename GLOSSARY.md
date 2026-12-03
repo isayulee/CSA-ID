@@ -1,6 +1,6 @@
-# Digital Profile
+# Adviser Desk
 
-The language of the CSA's peer-advising product: public identity pages that people open from an NFC card, and the Peer Advisers' private Portal for Teaching Kits and Advising Requests.
+The language of Adviser Desk, a peer-advising product for any organization: public identity pages that people open from an NFC card, and the Peer Advisers' private Portal for Teaching Kits and Advising Requests.
 
 ## Language
 
@@ -47,7 +47,7 @@ _Avoid_: Profile, account, managed card
 ## Peer advising
 
 **Peer Adviser**:
-A Mapúa CSA student who tutors fellow students: a User whom an Administrator has approved to use the Portal.
+A student who tutors fellow students for the organization: a User whom an Administrator has approved to use the Portal.
 _Avoid_: Tutor, mentor
 
 **Portal**:
@@ -55,15 +55,15 @@ The signed-in workspace only Peer Advisers can open, holding Teaching Kits, the 
 _Avoid_: Dashboard, admin panel
 
 **Directory**:
-The Portal's list of Peer Advisers, with Officers arranged by position to show the CSA's organizational structure.
+The Portal's list of Peer Advisers, with Officers arranged by position to show the organization's structure.
 _Avoid_: Org chart, roster, members list
 
 **Officer**:
-A Peer Adviser who holds a named position in the CSA's organizational structure; the position grants no extra rights.
+A Peer Adviser who holds a named position in the organization's structure; the position grants no extra rights.
 _Avoid_: Admin, moderator
 
 **Student Assistant**:
-A Peer Adviser who also works in the CSA office on its operations, and whom an Administrator has marked as one; written SA for short.
+A Peer Adviser who also works in the organization's office on its operations, and whom an Administrator has marked as one; written SA for short.
 _Avoid_: Staff, office aide
 
 **Teaching Kit**:
@@ -75,15 +75,15 @@ Proposed changes to a Teaching Kit that wait for an Administrator's approval whi
 _Avoid_: Pending kit, kit revision, suggestion
 
 **Course**:
-A Mapúa course on the shared list, identified by its course code (for example MATH146), that Teaching Kits, Peer Advisers and Advising Requests refer to.
+A course on the shared list, identified by its course code (for example MATH146), that Teaching Kits, Peer Advisers and Advising Requests refer to.
 _Avoid_: Subject, class
 
 **Campus**:
-One of Mapúa University's sites, for example Intramuros or Makati, where a Peer Adviser tutors and an Advisee asks to meet.
+One of the organization's sites where a Peer Adviser tutors and an Advisee asks to meet.
 _Avoid_: Branch, site, location
 
 **Academic Term**:
-One numbered term of a Mapúa academic year, for example Term 1 of AY 2026–2027.
+One numbered term of an academic year, for example Term 1 of AY 2026–2027.
 _Avoid_: Semester, quarter, trimester
 
 **Availability**:
@@ -91,11 +91,11 @@ The hours of the week a Peer Adviser can tutor, kept as 1-hour slots from Monday
 _Avoid_: Schedule, calendar, free time
 
 **Advisee**:
-A Mapúa student who asks the CSA for a tutoring session through the intake Google Form; an Advisee never signs in.
+A student who asks the organization for a tutoring session through the intake Google Form; an Advisee never signs in.
 _Avoid_: Tutee, client, student
 
 **Advising Request**:
-One advisee's submission of the CSA intake Google Form asking for a tutoring session.
+One advisee's submission of the intake Google Form asking for a tutoring session.
 _Avoid_: Booking, consultation, appointment, session request
 
 **Peer Advising Scheduler**:
@@ -123,6 +123,16 @@ _Avoid_: List, lane, stage, status
 **Task**:
 One piece of work on a Board, sitting in exactly one of its Columns and assigned to zero or more members of the Project.
 _Avoid_: Card, ticket, issue, to-do
+
+## Branding
+
+Adviser Desk is the product's name. Every surface stays neutral and names no organization, except the Profile.
+
+**The Profile exception.** A Peer Adviser's own content on their Published Profile and Draft Profile may name their organization. That content is the display name, role title, bio, accent color, Social Links, photos, and the evaluation form they link to. The Draft Profile includes its preview in the dashboard editor. For now, the fixed parts drawn around a Published Profile also keep the organization's branding: the logo on the card, the backdrop, the footer link, and the tab title.
+
+Everything else is app chrome and stays neutral: page titles, the header, the Portal, the sign-in page, the landing page, the dashboard editor's own labels and messages, the setup wizard, and error messages. App chrome calls the organization's form "the default evaluation form".
+
+**General terms.** Peer Adviser, Student Assistant, Officer, and Campus stay as the general terms for now, by the owner's decision of 2026-11-29. The owner is checking with teammates and may rename them later.
 
 ## Relationships
 
