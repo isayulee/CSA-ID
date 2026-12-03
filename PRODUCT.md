@@ -8,22 +8,24 @@ web
 
 ## Users
 
-The primary users are the Peer Advisers of the Mapúa University Center for Student Advising (CSA). During tutoring sessions, each Peer Adviser shares their public Profile with advisees by tapping an NFC Card. Some Peer Advisers are Officers, who hold a named position in the CSA's organizational structure.
+Adviser Desk is for any organization that runs a peer-advising program, such as a school's student-advising office. One deployment serves one organization.
 
-Advisees are the public audience. They view the Peer Adviser's identity and contact links, then follow a link to complete a session evaluation. Advisees ask for tutoring through the CSA intake Google Form and never sign in to this product.
+The primary users are that organization's Peer Advisers. During tutoring sessions, each Peer Adviser shares their public Profile with advisees by tapping an NFC Card. Some Peer Advisers are Officers, who hold a named position in the organization's structure.
 
-Administrators are up to five trusted CSA members. They approve Peer Advisers, approve Teaching Kit changes, assign Advising Requests, and handle Abuse Reports.
+Advisees are the public audience. They view the Peer Adviser's identity and contact links, then follow a link to complete a session evaluation. Advisees ask for tutoring through the organization's intake Google Form and never sign in to this product.
+
+Administrators are up to five trusted members of the organization. They approve Peer Advisers, approve Teaching Kit changes, assign Advising Requests, and handle Abuse Reports.
 
 ## Product Purpose
 
-The product has two parts that share one sign-in.
+Adviser Desk has two parts that share one sign-in.
 
 The Profile gives each Peer Adviser a virtual business card with one permanent, NFC-friendly public URL. The Peer Adviser can maintain their photo, background, profile details, and supported Social Links without rewriting the NFC Card.
 
 The Portal is the Peer Advisers' private workspace. It holds:
 
 - **Teaching Kits:** study materials for each Course and academic term.
-- **Peer Advising Scheduler:** the Advising Requests from the CSA intake Google Form, which Peer Advisers claim and schedule.
+- **Peer Advising Scheduler:** the Advising Requests from the intake Google Form, which Peer Advisers claim and schedule.
 - **Matching:** a ranked list of Peer Advisers suggested for each unclaimed Advising Request.
 - **Directory:** every Peer Adviser, with Officers arranged by position.
 
@@ -31,18 +33,18 @@ Success means an advisee who asks for help gets a Peer Adviser who tutors that C
 
 ## Positioning
 
-This is the CSA's peer-advising workspace for Mapúa University. Unlike a general social-link page or a shared spreadsheet, it connects the whole tutoring flow: the advisee's request, the Peer Adviser's preparation, the session itself, and the evaluation handoff.
+Adviser Desk is a peer-advising workspace for one organization at a time. Unlike a general social-link page or a shared spreadsheet, it connects the whole tutoring flow: the advisee's request, the Peer Adviser's preparation, the session itself, and the evaluation handoff.
 
 ## Operating Context
 
 - Peer Advisers receive physical NFC Cards. Cards are programmed separately with a phone-based NFC tool.
 - Advisees tap a card during or immediately after a tutoring session. The card opens the Peer Adviser's public Profile without requiring the advisee to sign in.
 - The Profile links to an existing evaluation form. The application does not create, host, or store evaluation responses.
-- Advisees ask for tutoring through the CSA intake Google Form. The CSA team cannot change that form. Its responses land in a Google Sheet, where the team may edit only the Peer Adviser, Scheduled Date, and Remarks columns.
+- Advisees ask for tutoring through the organization's intake Google Form. The organization's team cannot change that form. Its responses land in a Google Sheet, where the team may edit only the Peer Adviser, Scheduled Date, and Remarks columns.
 - An Apps Script on that Sheet sends each response to the Portal. The script only reads the Sheet; the Portal never writes back to it.
 - The team currently tracks each request's status in the Remarks column with six values: Pending, Rescheduled, Done, Cancelled, No Peer Adviser Available, and No Response from Advisee. The Portal uses the same six.
 - The team tells an advisee about their Peer Adviser by Microsoft Teams chat. The Portal prepares that message; a person sends it.
-- Mapúa has more than one campus. Advisees name their campus in the form, and Peer Advisers tutor on one campus.
+- An organization may have more than one Campus. Advisees name their Campus in the form, and Peer Advisers tutor on one Campus.
 
 ## Capabilities and Constraints
 
@@ -78,13 +80,17 @@ This is the CSA's peer-advising workspace for Mapúa University. Unlike a genera
 
 ## Brand Commitments
 
-“Digital Profile” is a temporary working name, and the Portal is the "Peer Adviser's Portal". The product may use the Mapúa University and Center for Student Advising names, logos, and official branding with authorization. The supplied CSA seal and Mapúa red, gold, and modular-square visual references live in [`public/brand`](./public/brand/). The permanent product name has not yet been supplied.
+The product is named Adviser Desk. Every page title, the header, the Portal, the sign-in page, and the landing page use that name and a neutral look, with no organization's name, logo, or colors.
+
+The Profile is the one exception. A Peer Adviser's own content on their Published Profile and Draft Profile may name their organization. For now, the fixed parts drawn around a Published Profile also keep the organization's branding: the logo on the card, the backdrop, the footer link, and the tab title. [`GLOSSARY.md`](./GLOSSARY.md) defines where the exception ends.
+
+New Users start with the organization's evaluation form as their default, and the app calls it "the default evaluation form". The red default accent color stays. The organization's seal and visual references live in [`public/brand`](./public/brand/) and appear only on Profiles.
 
 ## Evidence on Hand
 
 - [`agent_technical_readme.md`](./agent_technical_readme.md) contains the current architecture, security model, data model, and implementation requirements.
 - [`GLOSSARY.md`](./GLOSSARY.md) defines the canonical domain language.
-- The CSA intake form's fields and the Sheet's six status values come from the CSA team.
+- The intake form's fields and the Sheet's six status values come from the organization's team.
 - No testimonials, usage metrics, evaluation results, or other promotional proof have been supplied. Future work must not fabricate them.
 
 ## Product Principles
@@ -103,10 +109,11 @@ The public Profile is mobile-first because advisees reach it from an NFC tap. Pe
 
 ## Open Decisions
 
-- Permanent product name.
 - Final evaluation-form URL and whether it is shared or specific to each Peer Adviser.
-- Stable custom domain for permanent NFC URLs.
+- Stable custom domain for permanent NFC URLs. The owner wants the address changed; that touches live Cloudflare and Google settings and every NFC Card, so it needs its own ticket and the owner's approval.
 - What other Peer Advisers see of an unclaimed Advising Request before claiming it (course, campus, and times only, or also the advisee's name).
 - Whether later Sheet edits to an already imported row (the team still edits the three columns by hand) should update the Portal, or whether the Portal ignores them.
 - When advisee personal data is deleted.
 - When Teaching Kits become public, and which ones.
+- Whether Peer Adviser, Student Assistant, Officer, and Campus get more general names. The owner is checking with teammates.
+- Whether the fixed parts drawn around a Published Profile drop the organization's branding.
