@@ -9,10 +9,10 @@ export default async function SetupWizardPage() {
   if (!initial) redirect("/login");
   if (initial.profile.status !== "draft") redirect("/dashboard");
 
-  const canOpenPortal = Boolean(await requirePeerAdviser());
+  const actor = await requirePeerAdviser();
 
   return (
-    <PortalShell area="profile" preview={false} showTasks={canOpenPortal}>
+    <PortalShell area="profile" preview={false} showTasks={Boolean(actor)} showAdministration={actor?.isAdministrator}>
       <SetupWizard initial={initial} />
     </PortalShell>
   );

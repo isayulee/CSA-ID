@@ -11,7 +11,7 @@ export default async function EditKitDraftPage({ params }: { params: Promise<{ i
   const actor = await requirePeerAdviserPage();
   const { id } = await params;
   const result = await readKit(getDb(), actor, id).catch(() => null);
-  if (!result) return <PortalShell area="kits" preview={false} showTasks>
+  if (!result) return <PortalShell area="kits" preview={false} showTasks showAdministration={actor.isAdministrator}>
     <h1>Edit Kit Draft</h1><p role="alert">Could not load the Kit Draft. Reload to try again.</p>
   </PortalShell>;
   if (!("kit" in result.body)) notFound();
@@ -19,7 +19,7 @@ export default async function EditKitDraftPage({ params }: { params: Promise<{ i
   const { kit, current, myDraft } = result.body;
   const version = myDraft ?? current;
   if (!version) notFound();
-  return <PortalShell area="kits" preview={false} showTasks>
+  return <PortalShell area="kits" preview={false} showTasks showAdministration={actor.isAdministrator}>
     <KitDraftForm key={version.versionId} courses={[]} initial={{
       ...kit,
       title: version.title,

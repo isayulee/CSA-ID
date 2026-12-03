@@ -17,7 +17,7 @@ export default async function AdminScreenPage({ params }: { params: Promise<{ sc
     if (!account) notFound();
     const result = await listPeerAdviserApprovals({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, account.user);
     if (result.status !== 200) notFound();
-    return <PortalShell area="peer-advisers" preview={false}>
+    return <PortalShell area="peer-advisers" preview={false} showTasks showAdministration>
       <PeerAdviserApprovals {...result.body} />
     </PortalShell>;
   }

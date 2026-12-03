@@ -32,7 +32,7 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
   const [area, itemId] = screen;
   if (!area) {
     const actor = await requirePeerAdviserPage();
-    return <PortalShell area="home" preview={false} showTasks>
+    return <PortalShell area="home" preview={false} showTasks showAdministration={actor.isAdministrator}>
       <PortalOverviewErrorBoundary>
         <Suspense fallback={<PortalOverviewLoading name={actor.user.name} />}>
           <PortalOverview db={getDb()} actor={actor} />
@@ -44,14 +44,14 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
     const actor = await requirePeerAdviserPage();
     const query = await searchParams;
     const { request } = query;
-    if (query.manage === "1") return <PortalShell area="scheduler" preview={false} showTasks>
+    if (query.manage === "1") return <PortalShell area="scheduler" preview={false} showTasks showAdministration={actor.isAdministrator}>
       <Link href="/portal/scheduler">Sheet View</Link>
       <SchedulerErrorBoundary>
         <Suspense fallback={<SchedulerLoading />}><RequestManager query={query} /></Suspense>
       </SchedulerErrorBoundary>
     </PortalShell>;
     const requestId = typeof request === "string" ? request : undefined;
-    return <PortalShell area="scheduler" preview={false} showTasks>
+    return <PortalShell area="scheduler" preview={false} showTasks showAdministration={actor.isAdministrator}>
       <Link href="/portal/scheduler?manage=1">Manage Advising Requests</Link>
       <ReadOnlyScheduler key={requestId} {...await loadScheduler(getDb(), actor)} requestId={requestId} />
     </PortalShell>;
@@ -65,7 +65,7 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
         listProjects(db, actor),
         loadProjectManagement(db, actor),
       ]);
-      return <PortalShell area="tasks" preview={false} showTasks>
+      return <PortalShell area="tasks" preview={false} showTasks showAdministration={actor.isAdministrator}>
         <TasksProjects projects={projects} projectManagement={projectManagement} />
       </PortalShell>;
     }
@@ -74,7 +74,7 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
     if (!board) notFound();
     const assignees = board.project.manage && !board.board.archived && !board.project.archived
       ? await taskAssigneeOptions(db, board.project.id) : [];
-    return <PortalShell area="tasks" preview={false} showTasks>
+    return <PortalShell area="tasks" preview={false} showTasks showAdministration={actor.isAdministrator}>
       <TasksBoard data={board} viewerId={actor.user.id} assignees={assignees} />
     </PortalShell>;
   }

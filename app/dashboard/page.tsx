@@ -8,10 +8,10 @@ export default async function DashboardPage() {
   const initial = await readCurrentProfileEditor();
   if (!initial) redirect("/login");
 
-  const canOpenTasks = Boolean(await requirePeerAdviser());
+  const actor = await requirePeerAdviser();
 
   return (
-    <PortalShell area="profile" showTasks={canOpenTasks} preview={false}>
+    <PortalShell area="profile" showTasks={Boolean(actor)} showAdministration={actor?.isAdministrator} preview={false}>
       <DashboardEditor initial={initial} />
     </PortalShell>
   );
