@@ -2,19 +2,21 @@ import { HOURS, type Hour, type HourSlot, type Weekday } from "@/lib/advising-sl
 import { manilaDate } from "@/lib/manila-date";
 
 // Letters, digits, an optional hyphenated number, then an optional single letter: MATH146, math 146, CHM11-3L, COE60-L.
-const COURSE_CODE = /\b([a-z]+)\s*(\d+(?:-\d+)?(?:-?[a-z]\b)?)/gi;
+const COURSE_CODE = /\b([a-z]+)\s*(\d+)(-\d+)?((?:-?[a-z]\b)?)/gi;
 const LAB = /\blab(?:oratory)?\b/i;
 
 /**
  * The first code in the text that is on the Course list, uppercased with spaces removed, or null.
- * "CHM11-3 Lab" reads as CHM11-3L when that Course exists.
+ * "CHM11-3 Lab" reads as CHM11-3L when that Course exists. A hyphenated number that makes no listed
+ * Course is read as a section, so "CPE111-4" reads as CPE111.
  */
 export function parseCourseCode(courseText: string, knownCourseCodes: ReadonlySet<string>): string | null {
   const mentionsLab = LAB.test(courseText);
-  for (const [, letters, rest] of courseText.matchAll(COURSE_CODE)) {
-    const code = `${letters}${rest}`.toUpperCase();
-    if (mentionsLab && knownCourseCodes.has(`${code}L`)) return `${code}L`;
-    if (knownCourseCodes.has(code)) return code;
+  for (const [, letters, number, hyphenated = "", suffix] of courseText.matchAll(COURSE_CODE)) {
+    for (const code of [`${letters}${number}${hyphenated}${suffix}`, `${letters}${number}${suffix}`].map((c) => c.toUpperCase())) {
+      if (mentionsLab && knownCourseCodes.has(`${code}L`)) return `${code}L`;
+      if (knownCourseCodes.has(code)) return code;
+    }
   }
   return null;
 }
@@ -62,7 +64,7 @@ function wordDays(word: string): DayOfWeek[] {
 }
 
 /** The date's weekday and YYYY-MM-DD, or null when the date does not exist. */
-function calendarDay(year: number, month: number, day: number): ReadDay | null {
+export function calendarDay(year: number, month: number, day: number): ReadDay | null {
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return { weekday: (date.getUTCDay() || 7) as DayOfWeek, onDate: date.toISOString().slice(0, 10) };
@@ -70,8 +72,8 @@ function calendarDay(year: number, month: number, day: number): ReadDay | null {
 
 const HALF_YEAR_MS = 183 * 24 * 60 * 60 * 1000;
 
-/** A date with no year is the one within half a year on or after the submission date in Manila, or null. */
-function upcomingCalendarDay(month: number, day: number, submittedAt: Date): ReadDay | null {
+/** The month and day that falls within half a year on or after the submission date in Manila, or null. */
+export function upcomingCalendarDay(month: number, day: number, submittedAt: Date): ReadDay | null {
   const submittedOn = manilaDate(submittedAt.getTime());
   const latest = manilaDate(submittedAt.getTime() + HALF_YEAR_MS);
   const year = Number(submittedOn.slice(0, 4));
@@ -140,7 +142,7 @@ function readDays(dayText: string, submittedAt: Date): Day[] | null {
 const MERIDIEM_OFFSET = new Map([["a", 0], ["p", 12], ["n", 12]]);
 const TIME = String.raw`(\d{1,2})(?::(\d{2}))?(?!\d)\s*([ap]\.?\s?m\.?|nn|noon)?`;
 const TIME_RANGE = new RegExp(String.raw`(?<![\d:])${TIME}\s*(?:${DASHES.join("|")}|to)\s*${TIME}`, "gi");
-const BETWEEN_RANGES = /^(?:[\s,/&.]|\band\b|\bor\b|\bonly\b)*$/i;
+const BETWEEN_RANGES = /^(?:[\s,/&.()]|\band\b|\bor\b|\bonly\b)*$/i;
 
 /** Minutes after midnight. A bare hour from 1 to 7 is in the afternoon. */
 function minutes(hour: string, minute: string | undefined, meridiem: string | undefined): number {

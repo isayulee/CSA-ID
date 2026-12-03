@@ -90,7 +90,7 @@ function rowStatements(db: Db, id: string, key: string, row: IntakeRow, refs: { 
       availableTimeText: row.availableTimes,
       timesUnclear: times.timesUnclear,
       status: statusFromRemarks(row.remarks),
-      scheduledOn: parseScheduledDate(row.scheduledDate),
+      scheduledOn: parseScheduledDate(row.scheduledDate, new Date(submittedAtMs)),
       // Kept as text; a claimant is never guessed from a name.
       sheetPeerAdviser: row.peerAdviser || null,
       sheetRemarks: row.remarks || null,
