@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts every open `ready-for-agent` issue with no open blocker in the Ready column of the CSA-ID Kanban Project,
 # but only when its card is missing or in Backlog. A claimed card (In progress, In review) keeps the label, so it is left alone.
-# Safe to rerun. Needs `gh` with the `project` scope (`gh auth refresh -s project`).
+# Safe to rerun. Needs `gh` with the `project` and `read:org` scopes (`gh auth refresh -s project,read:org`).
 set -euo pipefail
 source "$(dirname "$0")/lib/board.sh"
 
