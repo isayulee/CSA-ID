@@ -19,7 +19,7 @@ vi.mock("@/lib/portal/kits", async (importOriginal) => {
 vi.mock("@/lib/cloudflare", () => ({ getBindings: () => state.bindings }));
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentAccount: async () => state.current }));
 
-const { KitDraftReviews } = await import("@/components/portal/kit-draft-reviews");
+const { KitDraftReviews, KitDraftReviewsLoading } = await import("@/components/portal/kit-draft-reviews");
 
 let t: TestDb;
 
@@ -61,8 +61,16 @@ const signIn = async (id: string) => {
   const [user] = await t.db.select().from(users).where(eq(users.id, id));
   state.current = { user, profile: null };
 };
-/** The page's content inside the Portal shell. */
-const content = (page: ReactElement) => (page.props as { children: ReactNode }).children as ReactElement;
+type Element = ReactElement<{ children?: ReactNode; fallback?: ReactNode }>;
+/**
+ * The page's content inside the Portal shell: a loading boundary around the queue.
+ * Returns the fallback and the queue as rendered once its data arrives.
+ */
+async function content(page: Element) {
+  const boundary = page.props.children as Element;
+  const queue = boundary.props.children as ReactElement<object, (props: object) => Promise<ReactElement>>;
+  return { fallback: boundary.props.fallback as ReactElement, queue: await queue.type(queue.props) };
+}
 
 describe("/admin/kit-drafts", () => {
   it("shows the plain 404 page to a signed-out visitor, a plain User and a Peer Adviser", async () => {
@@ -76,7 +84,8 @@ describe("/admin/kit-drafts", () => {
   it("lists pending Kit Drafts outside development for an Administrator, flagging the out-of-date one", async () => {
     expect(process.env.NODE_ENV).not.toBe("development");
     await signIn("admin");
-    const reviews = content(await open());
+    const { fallback, queue: reviews } = await content(await open());
+    expect(fallback.type).toBe(KitDraftReviewsLoading);
     expect(reviews.type).toBe(KitDraftReviews);
     expect((reviews.props as { drafts: unknown[] }).drafts).toMatchObject([
       { versionId: "ana-draft", kitId: "kit-1", authorName: "Ana Reyes", stale: false },
@@ -87,7 +96,7 @@ describe("/admin/kit-drafts", () => {
   it("says the queue could not load when the database fails", async () => {
     await signIn("admin");
     state.failQueue = true;
-    const reviews = content(await open());
+    const { queue: reviews } = await content(await open());
     expect(reviews.type).toBe(KitDraftReviews);
     expect(reviews.props).toMatchObject({ drafts: null });
   });

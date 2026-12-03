@@ -43,10 +43,7 @@ export function KitDraftReviews({ drafts }: { drafts: PendingKitDraft[] | null }
   }
 
   return <>
-    <header className={styles.pageHeading}><div>
-      <h1>Kit Draft reviews</h1>
-      <p>Approve a Kit Draft to make it the Teaching Kit Peer Advisers see, or reject it with a note for its author. Every review is recorded in the audit log.</p>
-    </div></header>
+    <Heading />
     {/* Live regions stay mounted so screen readers announce what changes in them. */}
     <div ref={result} tabIndex={-1}>
       <p role="status">{outcome && !outcome.failed && outcome.text}</p>
@@ -73,5 +70,20 @@ export function KitDraftReviews({ drafts }: { drafts: PendingKitDraft[] | null }
           </div>
         </form>;
       })}</div>}
+  </>;
+}
+
+function Heading() {
+  return <header className={styles.pageHeading}><div>
+    <h1>Kit Draft reviews</h1>
+    <p>Approve a Kit Draft to make it the Teaching Kit Peer Advisers see, or reject it with a note for its author. Every review is recorded in the audit log.</p>
+  </div></header>;
+}
+
+/** Shown while the queue loads; the heading stays put so the page does not jump. */
+export function KitDraftReviewsLoading() {
+  return <>
+    <Heading />
+    <p role="status" className={styles.panel}>Loading Kit Drafts…</p>
   </>;
 }
