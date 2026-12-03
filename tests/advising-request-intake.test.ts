@@ -26,12 +26,27 @@ describe("statusFromRemarks", () => {
   });
 });
 
+// A Thursday morning in Manila.
+const SUBMITTED_AT = new Date("2025-08-21T10:00:00+08:00");
+
 const dateExamples = [
   { text: "27-Aug-25", date: "2025-08-27" },
   { text: "3-Sep-2025", date: "2025-09-03" },
   { text: " 03-sep-25 ", date: "2025-09-03" },
   { text: "2025-08-27", date: "2025-08-27" },
+  { text: "Sept. 3, 2025", date: "2025-09-03" },
+  { text: "August 27 2025", date: "2025-08-27" },
+  // A time after the date is ignored.
+  { text: "27-Aug-25 1:00-5:00", date: "2025-08-27" },
+  { text: "27-Aug-2025 | 1-3PM", date: "2025-08-27" },
+  { text: "Aug. 27, 2025\n11:00 AM onwards", date: "2025-08-27" },
+  // A year that puts the date more than half a year from the submission is a typo.
+  { text: "27-Aug-26", date: "2025-08-27" },
+  { text: "2024-08-27", date: "2025-08-27" },
+  { text: "5-Jan-25", date: "2026-01-05" },
+  { text: "20-Aug-25", date: null },
   { text: "31-Feb-25", date: null },
+  { text: "27-Aug-25x", date: null },
   { text: "Aug 27", date: null },
   { text: "TBA", date: null },
   { text: "", date: null },
@@ -39,6 +54,6 @@ const dateExamples = [
 
 describe("parseScheduledDate", () => {
   it.each(dateExamples)("reads $text as $date", ({ text, date }) => {
-    expect(parseScheduledDate(text)).toBe(date);
+    expect(parseScheduledDate(text, SUBMITTED_AT)).toBe(date);
   });
 });

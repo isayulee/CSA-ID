@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { advisingRequests } from "@/lib/db/schema";
+import { calendarDay, upcomingCalendarDay } from "@/lib/advising-request-parsing";
 
 /**
  * A Sheet answer as text. The Apps Script sends cells as they are, so a Student Number may arrive as
@@ -63,19 +64,28 @@ export function statusFromRemarks(remarks: string): AdvisingRequestStatus {
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-/** The Sheet's Scheduled Date (`27-Aug-25`, or `2025-08-27` from a date cell) as YYYY-MM-DD, or null when it doesn't parse. */
-export function parseScheduledDate(text: string): string | null {
+// The date starts the cell, and anything after it, such as a time, is ignored: 27-Aug-25, 2025-08-27, Nov. 6, 2025.
+const SCHEDULED_DATE = [
+  { pattern: /^(\d{4})-(\d{2})-(\d{2})(?![\w-])/, read: ([, y, m, d]: string[]) => [y, m, d] },
+  { pattern: /^(\d{1,2})-([a-z]{3})-(\d{4}|\d{2})(?![\w-])/, read: ([, d, m, y]: string[]) => [y, m, d] },
+  { pattern: /^([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(?![\w-])/, read: ([, m, d, y]: string[]) => [y, m, d] },
+];
+
+/**
+ * The Sheet's Scheduled Date as YYYY-MM-DD, or null when it doesn't parse. The year is the one that puts the
+ * date within half a year on or after the submission, as for a day answer with no year, because the Sheet
+ * has typos such as 12-Nov-27 on a form sent in November 2026.
+ */
+export function parseScheduledDate(text: string, submittedAt: Date): string | null {
   const value = text.trim().toLowerCase();
-  let year: number, month: number, day: number;
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const sheet = /^(\d{1,2})-([a-z]{3})-(\d{2}|\d{4})$/.exec(value);
-  if (iso) [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (sheet && MONTHS.includes(sheet[2])) {
-    day = Number(sheet[1]);
-    month = MONTHS.indexOf(sheet[2]) + 1;
-    year = sheet[3].length === 2 ? 2000 + Number(sheet[3]) : Number(sheet[3]);
-  } else return null;
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  return date.toISOString().slice(0, 10);
+  for (const { pattern, read } of SCHEDULED_DATE) {
+    const match = pattern.exec(value);
+    if (!match) continue;
+    const [yearText, monthText, dayText] = read(match);
+    const month = /^\d+$/.test(monthText) ? Number(monthText) : MONTHS.indexOf(monthText) + 1;
+    const year = Number(yearText) + (yearText.length === 2 ? 2000 : 0);
+    if (month === 0 || calendarDay(year, month, Number(dayText)) === null) return null;
+    return upcomingCalendarDay(month, Number(dayText), submittedAt)?.onDate ?? null;
+  }
+  return null;
 }

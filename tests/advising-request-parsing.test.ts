@@ -19,6 +19,9 @@ const courseExamples: { courseText: string; courseCode: string | null }[] = [
   { courseText: "Math146-Calculus", courseCode: "MATH146" },
   { courseText: "CHM11-3 Lab", courseCode: "CHM11-3L" },
   { courseText: "CHM11-3 laboratory", courseCode: "CHM11-3L" },
+  // A hyphenated number that makes no listed Course is a section.
+  { courseText: "MATH146-2", courseCode: "MATH146" },
+  { courseText: "PHY10-06 Lab", courseCode: "PHY10" },
   { courseText: "Calculus 1", courseCode: null },
   { courseText: "MATH999", courseCode: null },
   { courseText: "", courseCode: null },
@@ -78,6 +81,7 @@ const timeExamples: TimeExample[] = [
   { dayText: "Aug 27-29", timeText: "1-5pm", expected: "times unclear" },
   { dayText: "Monday, Friday", timeText: "Mon 1-3pm / Fri 9-11am", expected: "times unclear" },
   { dayText: "Monday", timeText: "1:00pm to 5:00pm (Philippine time)", expected: "times unclear" },
+  { dayText: "Monday", timeText: "(1:00pm to 5:00pm)", expected: { days: [MON], hours: [13, 14, 15, 16] } },
   { dayText: "Monday", timeText: "1-5pm only", expected: { days: [MON], hours: [13, 14, 15, 16] } },
   {
     dayText: "Mon-Fri",

@@ -110,7 +110,7 @@ describe("POST /api/intake/advising-requests", () => {
     await push([row({
       email: "past@example.test",
       peerAdviser: "Ana Santos",
-      scheduledDate: "27-Aug-25",
+      scheduledDate: "27-Aug-26",
       remarks: "Rescheduled to Friday, then done",
     })]);
     const saved = await requestFor("past@example.test");
@@ -118,7 +118,7 @@ describe("POST /api/intake/advising-requests", () => {
       status: "rescheduled",
       sheetRemarks: "Rescheduled to Friday, then done",
       sheetPeerAdviser: "Ana Santos",
-      scheduledOn: "2025-08-27",
+      scheduledOn: "2026-08-27",
       claimedByUserId: null,
     });
   });
