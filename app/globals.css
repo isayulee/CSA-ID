@@ -1,6 +1,65 @@
 @import url('https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&display=swap');
 
 :root {
+  --paper: #fbf7f2;
+  --surface: #fffcf8;
+  --soft: #f5ebe3;
+  --text: #281e1c;
+  --muted: #675752;
+  --line: #dfcfc5;
+  --control: #ad9388;
+  --accent: #931d30;
+  --button: #941d30;
+  --button-hover: color-mix(in srgb, var(--button) 88%, black);
+  --rail: #791525;
+  --rail-ink: #fff5ee;
+  --rail-muted: #f3d1cd;
+  --rail-active: #4e1020;
+  --rail-gold: #e9ae57;
+  --rail-focus: #ffcf79;
+  --gold: var(--rail-gold);
+  --focus: #aa2539;
+  --control-hover-brightness: .96;
+
+  --bg: var(--paper);
+  --surface-strong: var(--soft);
+  --ink: var(--text);
+  --action: var(--button);
+  --action-hover: var(--button-hover);
+  --red-dark: var(--rail);
+  --white: #fffdf8;
+  --danger: #a83a2c;
+  --crimson: var(--accent);
+  --deep: var(--accent);
+  --panel: var(--surface);
+  --tint: var(--soft);
+  --rule: var(--line);
+  --secondary: var(--muted);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow: 0 18px 50px rgba(20, 28, 18, .12);
+  color-scheme: light;
+}
+
+:root:has([data-theme="dark"]) {
+  --paper: #191516;
+  --surface: #241d20;
+  --soft: #30252a;
+  --text: #f6eeea;
+  --muted: #d0bbb6;
+  --line: #4b3b41;
+  --control: #8d7279;
+  --accent: #ffacb6;
+  --button: #a72e43;
+  --gold: #e8b668;
+  --focus: #ffadba;
+  --control-hover-brightness: 1.07;
+  color-scheme: dark;
+}
+
+/* Published Profile keeps its organization palette. */
+:root:has(.publicProfile) {
   --bg: #fffaf0;
   --surface: #f4ead8;
   --surface-strong: #ead9bd;
@@ -10,14 +69,8 @@
   --action: #a81520;
   --action-hover: #801018;
   --gold: #f5bd20;
-  --gold-soft: #ffe37a;
+  --focus: #8b111b;
   --red-dark: #681019;
-  --white: #fffdf8;
-  --danger: #a83a2c;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --shadow: 0 18px 50px rgba(20, 28, 18, .12);
 }
 
 * { box-sizing: border-box; }
@@ -27,8 +80,9 @@ button, input, textarea, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 button { color: inherit; }
-::selection { background: #f5bd20; color: #241a17; }
-*:focus-visible { outline: 3px solid #8b111b; outline-offset: 3px; }
+::selection { background: var(--gold); color: var(--rail-active); }
+.publicProfile ::selection { color: var(--ink); }
+*:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-track { background: var(--surface); }
 ::-webkit-scrollbar-thumb { background: #92998e; border: 3px solid var(--surface); border-radius: 8px; }
@@ -146,12 +200,8 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
 .publicCard h1 { overflow-wrap: break-word; }
 
 /* Mapúa University CSA identity */
-.siteHeader { background: rgba(255, 250, 240, .98); border-color: var(--line); }
+.siteHeader { background: var(--paper); border-color: var(--line); }
 .brand { gap: 12px; }
-.brandLogo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: white; }
-.brandName { display: grid; line-height: 1.05; }
-.brandName strong { font-size: 18px; letter-spacing: .02em; }
-.brandName small { margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: .01em; }
 .brandMark { display: none; }
 
 .mapuaSquares { display: grid; grid-template-columns: repeat(6, 18px); grid-auto-rows: 18px; gap: 7px; }
@@ -162,10 +212,8 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
 .mapuaSquares .muted { background: #a9adac; }
 
 .hero { background: var(--bg); }
-.heroVisual { background: var(--gold); border-radius: 12px; }
-.heroVisual::before { width: 42%; height: 100%; border-radius: 0; background: #d9251d; top: 0; right: 0; filter: none; clip-path: polygon(36% 0, 100% 0, 100% 100%, 0 100%); }
-.heroSquares { position: absolute; z-index: 1; top: 24px; left: 24px; grid-template-columns: repeat(3, 16px); grid-auto-rows: 16px; gap: 5px; }
-.heroSquares span { width: 16px; height: 16px; }
+.heroVisual { background: var(--soft); border-radius: 12px; }
+.heroVisual::before { display: none; }
 .editorWindow { z-index: 2; background: var(--white); border-radius: 10px 0 0 10px; }
 .editorRail { background: var(--red-dark); }
 .editorRail .active { background: var(--gold); }
@@ -173,7 +221,7 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
 
 .profileCover { background: var(--gold); }
 .profileCover span { border-radius: 0; opacity: 1; }
-.profileCover span:nth-child(1) { width: 44%; height: 100%; right: 0; top: 0; background: #d9251d; }
+.profileCover span:nth-child(1) { width: 44%; height: 100%; right: 0; top: 0; background: var(--action); }
 .profileCover span:nth-child(2) { width: 28px; height: 28px; left: 18px; bottom: 18px; background: #3f3b3a; }
 .profileCover span:nth-child(3) { width: 46px; height: 46px; left: 70px; top: 14px; border-radius: 0; background: #fffdf8; transform: none; }
 .avatar { background: var(--red-dark); }
@@ -181,19 +229,19 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
 .mechanismSection,
 .homeFooter { background: var(--red-dark); color: var(--white); }
 .mechanismGrid > div > p:last-child,
-.stepList p { color: #f0d9d4; }
-.stepList { border-color: #a7444b; }
-.stepList li { border-color: #a7444b; }
+.stepList p { color: var(--rail-muted); }
+.stepList { border-color: color-mix(in srgb, var(--rail-muted) 35%, transparent); }
+.stepList li { border-color: inherit; }
 .stepList > li > span { color: var(--gold); }
-.footerInner a { color: #fff2cb; }
+.footerInner a { color: var(--rail-ink); }
 
-.authAside { background: var(--gold) url('/brand/mapua-red-gold.png') center / cover no-repeat; border-radius: 12px; }
+.authAside { background: var(--rail); color: var(--rail-ink); border-radius: 12px; padding: clamp(32px, 5vw, 72px); }
 .authAside::before { display: none; }
-.authAside > p { width: fit-content; padding: 5px 10px; border-radius: 6px; color: #4a160e; background: var(--bg); }
-.addressStrip { background: #fffdf8; border-radius: 10px; box-shadow: 0 18px 45px rgba(70, 18, 14, .18); }
-.addressStrip i { color: #7c1119; font-weight: 600; }
-.googleButton span { color: #8a151d; border-color: var(--line); }
-.authError { margin-top: 14px; color: #7c1119; font-size: 14px; }
+.authAside > p { color: var(--rail-gold); }
+.addressStrip { background: var(--surface); color: var(--text); border-radius: 10px; flex-wrap: wrap; }
+.addressStrip i { color: var(--accent); font-weight: 600; }
+.googleButton span { color: var(--accent); border-color: var(--line); }
+.authError { margin-top: 14px; color: var(--accent); font-size: 14px; }
 .localDemoLink { align-self: flex-start; margin-top: 18px; }
 .statusBadge { flex: none; white-space: nowrap; color: #651019; background: #f8d77d; }
 .backgroundUpload { background: #fffdf8; border-color: #af9c82; }
@@ -260,9 +308,6 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
 .formStatus { min-height: 24px; color: var(--muted); font-size: 14px; }
 
 @media (max-width: 560px) {
-  .brandName small { display: none; }
-  .brandLogo { width: 36px; height: 36px; }
-  .heroSquares { top: 12px; left: 12px; }
   .heroVisual .editorWindow { left: 54px; width: calc(100% - 54px); }
   .publicCsaLogo { width: 48px; height: 48px; top: 18px; right: 18px; }
   .publicSquaresPrimary { left: -8px; bottom: 18px; opacity: .9; }

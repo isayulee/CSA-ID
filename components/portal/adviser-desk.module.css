@@ -1,28 +1,4 @@
 .desk {
-  --control-hover-brightness: .96;
-  --paper: #fbf7f2;
-  --surface: #fffcf8;
-  --soft: #f5ebe3;
-  --text: #281e1c;
-  --muted: #675752;
-  --line: #dfcfc5;
-  --control: #ad9388;
-  --accent: #931d30;
-  --button: #941d30;
-  --button-hover: color-mix(in srgb, var(--button) 88%, black);
-  --rail: #791525;
-  --rail-ink: #fff5ee;
-  --rail-muted: #f3d1cd;
-  --rail-active: #4e1020;
-  --gold: #e9ae57;
-  --focus: #aa2539;
-  --crimson: var(--accent);
-  --deep: var(--accent);
-  --panel: var(--surface);
-  --tint: var(--soft);
-  --rule: var(--line);
-  --secondary: var(--muted);
-  color-scheme: light;
   accent-color: var(--accent);
   background: var(--paper);
   color: var(--text);
@@ -30,25 +6,6 @@
   grid-template-columns: clamp(214px, 19vw, 258px) minmax(0, 1fr);
   min-height: 100svh;
 }
-
-.desk[data-theme="dark"] {
-  --control-hover-brightness: 1.07;
-  --paper: #191516;
-  --surface: #241d20;
-  --soft: #30252a;
-  --text: #f6eeea;
-  --muted: #d0bbb6;
-  --line: #4b3b41;
-  --control: #8d7279;
-  --accent: #ffacb6;
-  --button: #a72e43;
-  --gold: #e8b668;
-  --focus: #ffadba;
-  color-scheme: dark;
-}
-
-:global(html):has(.desk[data-theme="dark"]) { color-scheme: dark; --surface: #241d20; }
-:global(body):has(.desk[data-theme="dark"]) { background: #191516; }
 
 .desk :is(h1, h2, h3, p, ul) { margin: 0; }
 .desk :is(h1, h2, h3) { line-height: 1.12; letter-spacing: -.028em; }
@@ -88,8 +45,8 @@
 .skip:focus { transform: none; }
 
 .sidebar {
-  --focus: #ffcf79;
-  --gold: #e9ae57;
+  --focus: var(--rail-focus);
+  --gold: var(--rail-gold);
   position: sticky;
   inset-block-start: 0;
   height: 100svh;
@@ -122,7 +79,7 @@
   font-weight: 560;
 }
 .sidebar nav a:is(:hover, [aria-current]) { color: var(--rail-ink); background: var(--rail-active); }
-.sidebar nav a[aria-current] { border-color: #e9ae5780; font-weight: 690; }
+.sidebar nav a[aria-current] { border-color: color-mix(in srgb, var(--rail-gold) 50%, transparent); font-weight: 690; }
 .sidebar nav a[aria-current] svg { color: var(--gold); }
 .sidebar svg, .desk .kitIcon svg, .desk .iconButton svg { flex: none; }
 .sidePattern {
@@ -136,7 +93,7 @@
   opacity: .22;
   pointer-events: none;
 }
-.sidePattern .mark { width: 79px; gap: 8px; color: #e9ae57; }
+.sidePattern .mark { width: 79px; gap: 8px; color: var(--rail-gold); }
 .sidePattern .mark:nth-child(odd) { transform: rotate(90deg); color: #f39183; }
 
 .work { min-width: 0; }
