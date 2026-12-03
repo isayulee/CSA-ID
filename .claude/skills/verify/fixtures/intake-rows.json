@@ -1,0 +1,39 @@
+[
+  {
+    "timestamp": "2026-08-24T01:15:00.000Z",
+    "email": "verify.advisee1@example.test",
+    "fullName": "Verify Advisee One",
+    "studentNumber": 2024000001,
+    "programYear": "BS CS 2",
+    "cardinalMail": "vadvisee1@mymail.example.test",
+    "campus": "Intramuros",
+    "course": "Calculus 1/MATH146",
+    "topic": "Limits and derivatives",
+    "attendees": "2",
+    "availableDays": "MWF",
+    "availableTimes": "1-3pm",
+    "signature": "data:image/png;base64,AAAA"
+  },
+  {
+    "timestamp": "2026-08-25T03:40:00.000Z",
+    "email": "verify.advisee2@example.test",
+    "fullName": "Verify Advisee Two",
+    "studentNumber": "2024000002",
+    "programYear": "BS IT 1",
+    "cardinalMail": "vadvisee2@mymail.example.test",
+    "campus": "Makati",
+    "course": "Programming 1 / CS101",
+    "topic": "Loops",
+    "attendees": "1",
+    "availableDays": "Tuesday",
+    "availableTimes": "10am-12nn",
+    "signature": "data:image/png;base64,AAAA"
+  },
+  {
+    "timestamp": "not a date",
+    "email": "",
+    "fullName": "Verify Rejected Row",
+    "campus": "Intramuros",
+    "course": "MATH146"
+  }
+]

@@ -17,9 +17,9 @@ if pgrep -f "$ROOT/node_modules/.bin/next dev|$ROOT/node_modules/next/dist" >/de
 fi
 if [ ! -d node_modules/@opennextjs/cloudflare ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci; fi
 npx wrangler d1 migrations apply csa-id --local >/dev/null
-RUN_DIR="$RUNS/$(date +%Y%m%d-%H%M%S)"
+RUN_DIR="${VERIFY_RUN_DIR:-$RUNS/$(date +%Y%m%d-%H%M%S)}" # a role restart keeps the run's evidence folder
 mkdir -p "$RUN_DIR"
-nohup npx next dev -p "$PORT" >"$RUN_DIR/server.log" 2>&1 &
+nohup npx next dev -p "$PORT" >>"$RUN_DIR/server.log" 2>&1 &
 PID=$!
 printf 'PID=%s\nPORT=%s\nRUN_DIR=%s\nBASE=http://localhost:%s\n' "$PID" "$PORT" "$RUN_DIR" "$PORT" >"$STATE"
 for _ in $(seq 1 120); do

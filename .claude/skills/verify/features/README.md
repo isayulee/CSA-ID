@@ -30,3 +30,12 @@ The maintained source for verifying user-facing behavior. Read this index, then 
 - [Image uploads](./image-uploads.md) covers photo and background upload and rejection.
 - [Report a profile](./report-profile.md) covers the public abuse report form.
 - [Account data](./account-data.md) covers export and account deletion.
+- [Portal access](./portal-access.md) covers who gets into the Portal and `/admin`.
+- [Tasks](./tasks.md) covers Projects, Boards and Tasks.
+- [Scheduler](./scheduler.md) covers Advising Requests: list, claim, give back, assign and Matching.
+- [Teaching Kits](./teaching-kits.md) covers search, read, Kit Draft and review.
+- [Directory and Settings](./directory-settings.md) covers the Directory and saving Campus, Courses and hours.
+- [Administrator screens](./admin.md) covers Peer Adviser approval, Courses and Campus, Abuse Reports and suspensions.
+- [Intake Sheet import](./intake-import.md) covers the Sheet import with a local sample row.
+
+Every Portal recipe signs in two local Users and proves that User B cannot read or change User A's rows. Run them only locally: previews share the live database.
