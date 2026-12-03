@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CSA Digital Profile",
-  description: "Published Profiles and the private Peer Advisers’ Portal from the Mapúa University CSA.",
+  title: { default: "Adviser Desk", template: "%s | Adviser Desk" },
+  description: "Adviser Desk is a workspace for peer advising, with Published Profiles, Teaching Kits, and a private Portal.",
   robots: { index: false, follow: false },
   other: {
     "page-type": "software",

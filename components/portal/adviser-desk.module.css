@@ -149,6 +149,7 @@
   border-bottom: 1px solid var(--line);
   padding-inline: clamp(20px, 4vw, 60px);
 }
+.topBarName { margin-inline-end: auto; font-weight: 650; }
 .previewNotice { margin-inline-end: auto; color: var(--muted); font-size: 13px; }
 .topActions { display: flex; align-items: center; gap: 17px; }
 .topActions a { display: block; border-radius: 50%; text-decoration: none; }

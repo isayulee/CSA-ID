@@ -16,7 +16,7 @@ import { notFound } from "next/navigation";
 import { AdviserDesk, ReadOnlyScheduler } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
 
-export const metadata = { title: "Adviser Desk", robots: { index: false, follow: false } };
+export const metadata = { robots: { index: false, follow: false } };
 
 type PortalPageProps = {
   params: Promise<{ screen?: string[] }>;

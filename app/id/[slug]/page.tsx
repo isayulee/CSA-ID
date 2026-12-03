@@ -11,7 +11,11 @@ import { loadPublishedProfile } from "@/lib/public/published-profile";
 
 // Profiles stay dynamic; the Worker caches only complete HTML documents.
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Mapúa CSA Profile", robots: { index: false, follow: false } };
+export const metadata = {
+  title: { absolute: "Mapúa CSA Profile" },
+  description: "Published Profiles and the private Peer Advisers’ Portal from the Mapúa University CSA.",
+  robots: { index: false, follow: false },
+};
 
 const demo = {
   profileId: "demo", slug: "demo", displayName: "Alex Santos", roleTitle: "Peer Adviser", bio: "Peer Adviser for tutoring sessions at the Center for Student Advising.", accentColor: "#B5121B", iconColor: null, cardColor: null, cardOpacity: null, cardFrosted: null, avatarKey: null, backgroundKey: null, evaluationUrl: evaluationFormUrl, studentNumber: null, showStudentNumber: false,

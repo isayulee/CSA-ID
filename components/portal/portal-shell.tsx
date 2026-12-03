@@ -64,8 +64,10 @@ export function PortalShell({ area, preview, showTasks = false, children }: { ar
         <AdviserDeskPattern />
       </aside>
       <div className={styles.work}>
-        <header className={styles.topBar}>
-          {preview && area !== "profile" && <span className={styles.previewNotice}>Local preview · {isAdmin ? "Administrator" : "Peer Adviser"}</span>}
+        <header className={styles.topBar} aria-label="Adviser Desk">
+          {preview && area !== "profile"
+            ? <span className={styles.previewNotice}>Local preview · {isAdmin ? "Administrator" : "Peer Adviser"}</span>
+            : <span className={styles.topBarName}>Adviser Desk</span>}
           <div className={styles.topActions}>
             <AdviserDeskTheme dark={dark} />
             <Link className={styles.iconButton} href="/dashboard" aria-label="Open Profile editor"><Icon name="profile" /></Link>

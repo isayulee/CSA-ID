@@ -53,7 +53,7 @@ export default function Home() {
         </section>
       </main>
       <footer className="homeFooter">
-        <div className="shell footerInner"><span>Mapúa University · Center for Student Advising</span><div><Link href="/login">Sign in with Google</Link><Link href="/id/demo">View a sample Profile</Link></div></div>
+        <div className="shell footerInner"><span>Adviser Desk</span><div><Link href="/login">Sign in with Google</Link><Link href="/id/demo">View a sample Profile</Link></div></div>
       </footer>
     </>
   );
