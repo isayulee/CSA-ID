@@ -5,6 +5,6 @@ import { requirePeerAdviserPage } from "@/lib/portal/access";
 export const metadata = { title: "Settings", robots: { index: false, follow: false } };
 
 export default async function SettingsPage() {
-  await requirePeerAdviserPage();
-  return <PortalShell area="me" preview={false} showTasks><Settings /></PortalShell>;
+  const actor = await requirePeerAdviserPage();
+  return <PortalShell area="me" preview={false} showTasks showAdministration={actor.isAdministrator}><Settings /></PortalShell>;
 }

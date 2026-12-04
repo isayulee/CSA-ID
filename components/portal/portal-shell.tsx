@@ -16,7 +16,7 @@ const navigation = [
 ] as const;
 
 const administration = [
-  { area: "peer-advisers", href: "/admin/peer-advisers", label: "Peer Adviser approvals" },
+  { area: "peer-advisers", href: "/admin/peer-advisers", label: "Peer Adviser approvals", live: true },
   { area: "kit-drafts", href: "/admin/kit-drafts", label: "Kit Draft reviews" },
 ] as const;
 
@@ -36,13 +36,20 @@ function Icon({ name }: { name: keyof typeof icons }) {
 
 type PortalArea = (typeof navigation)[number]["area"] | (typeof administration)[number]["area"];
 
-export function PortalShell({ area, preview, showTasks = false, children }: { area: PortalArea; preview: boolean; showTasks?: boolean; children: ReactNode }) {
+export function PortalShell({ area, preview, showTasks = false, showAdministration = false, children }: {
+  area: PortalArea;
+  preview: boolean;
+  showTasks?: boolean;
+  showAdministration?: boolean;
+  children: ReactNode;
+}) {
   const dark = useAdviserDeskTheme();
   const isAdmin = administration.some((item) => item.area === area);
   const items = navigation.filter((item) => {
     if (item.area === "tasks") return showTasks;
     return preview || (showTasks && "live" in item) || item.area === "profile";
   });
+  const adminItems = administration.filter((item) => preview || (showAdministration && "live" in item));
   const home = showTasks ? "/portal" : "/dashboard";
 
   return (
@@ -57,9 +64,9 @@ export function PortalShell({ area, preview, showTasks = false, children }: { ar
             </Link>
           ))}
         </nav>
-        {preview && <nav aria-label="Administrator preview">
-          {administration.map((item) => <Link key={item.area} href={item.href} aria-current={area === item.area ? "page" : undefined}>{item.label}</Link>)}
-          <Link href="/admin">Abuse Reports</Link>
+        {adminItems.length > 0 && <nav className={styles.adminNavigation} aria-label={preview ? "Administrator preview" : "Administration"}>
+          {adminItems.map((item) => <Link key={item.area} href={item.href} aria-current={area === item.area ? "page" : undefined}>{item.label}</Link>)}
+          {preview && <Link href="/admin">Abuse Reports</Link>}
         </nav>}
         <AdviserDeskPattern />
       </aside>

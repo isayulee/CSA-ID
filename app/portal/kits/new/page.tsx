@@ -8,9 +8,9 @@ import { requirePeerAdviserPage } from "@/lib/portal/access";
 export const metadata = { title: "New Kit Draft", robots: { index: false, follow: false } };
 
 export default async function NewKitDraftPage() {
-  await requirePeerAdviserPage();
+  const actor = await requirePeerAdviserPage();
   const choices = await getDb().select({ code: courses.code, title: courses.title }).from(courses).orderBy(asc(courses.code)).catch(() => null);
-  return <PortalShell area="kits" preview={false} showTasks>
+  return <PortalShell area="kits" preview={false} showTasks showAdministration={actor.isAdministrator}>
     {choices ? <>
       {!choices.length && <p role="status">No Courses are available for a Kit Draft.</p>}
       <KitDraftForm courses={choices} />
