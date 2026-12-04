@@ -17,7 +17,7 @@ const navigation = [
 
 const administration = [
   { area: "peer-advisers", href: "/admin/peer-advisers", label: "Peer Adviser approvals", live: true },
-  { area: "kit-drafts", href: "/admin/kit-drafts", label: "Kit Draft reviews" },
+  { area: "kit-drafts", href: "/admin/kit-drafts", label: "Kit Draft reviews", live: true },
 ] as const;
 
 const icons = {
