@@ -4,6 +4,7 @@ import { getCurrentAccount } from "@/lib/auth/current-user";
 import { isAdministrator } from "@/lib/admin";
 import { getBindings } from "@/lib/cloudflare";
 import { getDb } from "@/lib/db";
+import { TERMS_VERSION } from "@/lib/legal";
 import { appearanceOf } from "@/lib/profile-appearance";
 import { readProfileEditor } from "@/lib/profile-data";
 
@@ -26,6 +27,7 @@ export async function readCurrentProfileEditor() {
     profile: { ...editor.profile, appearance: appearanceOf(editor.profile) },
     links: editor.links.map(({ service, url }) => ({ service, url })),
     hasUnpublishedChanges: editor.hasUnpublishedChanges,
+    terms: { version: TERMS_VERSION, accepted: editor.profile.termsVersion === TERMS_VERSION },
     canReviewReports: isAdministrator(user, ADMIN_GOOGLE_SUBS),
     profileOrigin,
   };

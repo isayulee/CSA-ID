@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { draftSocialLinks, profiles, publishedProfiles, publishedSocialLinks, reservedSlugs, users, type Profile } from "@/lib/db/schema";
 import { loadPublishedProfile } from "@/lib/public/published-profile";
 import { publish, suspend } from "@/lib/profile-lifecycle";
-import { createTestDb } from "./helpers";
+import { createTestDb, acceptedTerms } from "./helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 
@@ -11,7 +11,7 @@ async function seed(id: string, values: Partial<Profile> = {}) {
   const slug = values.slug === undefined ? id : values.slug;
   await t.db.insert(users).values({ id: `u-${id}`, googleSub: `sub-${id}`, email: `${id}@example.test`, name: id });
   if (slug) await t.db.insert(reservedSlugs).values({ slug });
-  const [profile] = await t.db.insert(profiles).values({ id, userId: `u-${id}`, displayName: id, roleTitle: "Peer Adviser", evaluationUrl: "https://forms.example/e", ...values, slug }).returning();
+  const [profile] = await t.db.insert(profiles).values({ id, userId: `u-${id}`, displayName: id, roleTitle: "Peer Adviser", evaluationUrl: "https://forms.example/e", ...acceptedTerms, ...values, slug }).returning();
   return profile;
 }
 

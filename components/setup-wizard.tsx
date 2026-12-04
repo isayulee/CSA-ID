@@ -8,6 +8,7 @@ import desk from "./portal/adviser-desk.module.css";
 import styles from "./portal/portal.module.css";
 import wizard from "./setup-wizard.module.css";
 import { isCsaEvaluationForm } from "@/lib/evaluation-form";
+import { acceptTerms, TermsConsent } from "./terms-consent";
 
 const steps = ["Name and role", "Student number", "Photo", "Permanent Slug", "Preview and publish"] as const;
 
@@ -23,6 +24,8 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
   const [slug, setSlug] = useState(profile.slug || "");
   const [claimedSlug, setClaimedSlug] = useState(profile.slug);
   const [published, setPublished] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(initial.terms.accepted);
+  const [termsChecked, setTermsChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -80,6 +83,11 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
 
   async function publish() {
     setBusy(true); setMessage("Publishing profile…");
+    if (!termsAccepted) {
+      const error = await acceptTerms(initial.terms.version);
+      if (error) { setBusy(false); return setMessage(error); }
+      setTermsAccepted(true);
+    }
     const result = await profileMutation("/api/profile/publish", { method: "POST" });
     setBusy(false);
     if (!result.ok) return setMessage(result.error || "Profile could not be published");
@@ -150,6 +158,7 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
             {step === 4 && <>
               <p>This is how your Profile will look. Publishing makes it visible at <strong>{permanentUrl}</strong>.</p>
               {usesCsaForm && <p>Your Profile links to the default evaluation form, filled in with your name and student number. You can set a different form on the dashboard.</p>}
+              {!termsAccepted && <TermsConsent version={initial.terms.version} checked={termsChecked} disabled={busy} onChange={setTermsChecked} />}
             </>}
           </div>}
           <p className={wizard.status} role="status">{message}</p>
@@ -157,7 +166,7 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
             {step > 0 && <button className={styles.secondary} disabled={busy} type="button" onClick={() => go(step === 4 ? 2 : step - 1)}>Back</button>}
             {step < 2 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy} type="button" onClick={saveAndContinue}>Save and continue</button>}
             {step === 2 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy} type="button" onClick={() => go(claimedSlug ? 4 : 3)}>{avatarUrl ? "Continue" : "Continue without a photo"}</button>}
-            {step === 4 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy} type="button" onClick={publish}>Publish profile</button>}
+            {step === 4 && <button className={`${desk.primary} ${wizard.action}`} disabled={busy || (!termsAccepted && !termsChecked)} type="button" onClick={publish}>Publish profile</button>}
           </div>}
         </section>
         <aside className={styles.profilePreview} aria-label="Draft Profile preview">

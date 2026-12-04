@@ -5,6 +5,7 @@ A User publishes their draft as a public snapshot at `/id/<slug>`, republishes c
 ## Sub-features
 
 - `publish-blocked` refuses to publish without slug, name, role, and evaluation URL.
+- `publish-terms` keeps **"Publish profile"** disabled until the User ticks the Terms of Use checkbox, which links to `/terms` and `/privacy`.
 - `publish-first` publishes a draft; status becomes Published.
 - `publish-changes` copies later draft edits to the public page.
 - `unpublish` removes public access immediately and keeps the draft.
@@ -20,6 +21,7 @@ A User publishes their draft as a public snapshot at `/id/<slug>`, republishes c
 Preconditions: baseline, signed in, slug claimed (see `claim-slug.md`).
 
 - **Blocked.** With the seeded empty evaluation URL, click **"Publish profile"**. `status` reads `Add a permanent address, name, role, and evaluation form before publishing`; badge stays `Not published`.
+- **Terms.** A User without the current Terms version (`profiles.terms_version`) sees the checkbox **"I have read and accept the Terms of Use…"** above the footer buttons, and **"Publish profile"** is disabled. Tick it before publishing. After the first publish the checkbox is gone; `bin/d1.sh "SELECT terms_version, terms_accepted_at FROM profiles"` shows the version from `lib/legal.ts`. To see it again, `bin/d1.sh "UPDATE profiles SET terms_version=NULL, terms_accepted_at=NULL"` (local only).
 - **Publish.** Click the evaluation URL textbox (placeholder `https://forms.google.com/…`), type `https://forms.example/eval`, click **"Publish profile"**. `status` reads `Profile published`; button **"Unpublish"** appears; the publish button now reads **"Publish changes"**.
 - **Anonymous view.** `curl -sS -D "$RUN_DIR/public.headers" -o "$RUN_DIR/public.html" $BASE/id/verify-alex` returns 200 with the name and role; navigate the pane to the same URL and screenshot.
 - **Snapshot row.** `bin/d1.sh "SELECT p.slug,p.status,pp.role_title,pp.evaluation_url FROM profiles p JOIN published_profiles pp ON pp.profile_id=p.id"` shows `published` and the values.

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ProfileCard } from "./profile-card";
 import { SocialIcon } from "./social-icon";
+import { acceptTerms, TermsConsent, type TermsStatus } from "./terms-consent";
 import styles from "./portal/portal.module.css";
 import { defaultAppearance, type ProfileAppearance } from "@/lib/profile-appearance";
 import { isCsaEvaluationForm } from "@/lib/evaluation-form";
@@ -25,6 +26,7 @@ export async function profileMutation(path: string, options: RequestInit) {
 
 export type DashboardData = {
   hasUnpublishedChanges: boolean;
+  terms: TermsStatus;
   canReviewReports: boolean;
   profileOrigin: string;
   user: { name: string; email: string };
@@ -56,6 +58,8 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
   const [notice, setNotice] = useState("Draft ready");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(initial.profile.status);
+  const [termsAccepted, setTermsAccepted] = useState(initial.terms.accepted);
+  const [termsChecked, setTermsChecked] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState(initial.profile.avatarKey ? `/media/${initial.profile.avatarKey}` : "");
   const [backgroundUrl, setBackgroundUrl] = useState(initial.profile.backgroundKey ? `/media/${initial.profile.backgroundKey}` : "");
   const avatarInput = useRef<HTMLInputElement>(null);
@@ -94,6 +98,11 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
   async function publish() {
     if (!(await save(false))) return;
     setBusy(true); setNotice("Publishing profile…");
+    if (!termsAccepted) {
+      const error = await acceptTerms(initial.terms.version);
+      if (error) { setBusy(false); return setNotice(error); }
+      setTermsAccepted(true);
+    }
     const result = await profileMutation("/api/profile/publish", { method: "POST" });
     setBusy(false);
     if (!result.ok) return setNotice(result.error || "Profile could not be published");
@@ -280,9 +289,10 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
         </div>
       </details>
       <footer className={styles.profileFooter} aria-label="Profile actions">
+        {!termsAccepted && <TermsConsent version={initial.terms.version} checked={termsChecked} disabled={busy} onChange={setTermsChecked} />}
         <div className={styles.flex}>
           <button className={styles.secondary} disabled={busy} type="button" onClick={() => save()}>Save draft</button>
-          <button className={styles.button} disabled={busy || status === "suspended"} type="button" onClick={publish}>
+          <button className={styles.button} disabled={busy || status === "suspended" || (!termsAccepted && !termsChecked)} type="button" onClick={publish}>
             {status === "published" ? "Publish changes" : "Publish profile"}
           </button>
           {status === "published" && <button className={styles.secondary} disabled={busy} type="button" onClick={unpublish}>Unpublish</button>}

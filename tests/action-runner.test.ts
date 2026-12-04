@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { eq } from "drizzle-orm";
 import { profiles, publishedProfiles, reservedSlugs, users } from "@/lib/db/schema";
 import { SESSION_COOKIE } from "@/lib/auth/session";
-import { createTestDb } from "./helpers";
+import { createTestDb, acceptedTerms } from "./helpers";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
 const state = vi.hoisted(() => ({
@@ -37,7 +37,7 @@ const send = (method: string, path: string, body?: unknown) =>
 async function signIn(id: string, values: Partial<typeof profiles.$inferInsert> = {}) {
   await t.db.insert(users).values({ id: `u-${id}`, googleSub: `sub-${id}`, email: `${id}@example.test`, name: id });
   if (typeof values.slug === "string") await t.db.insert(reservedSlugs).values({ slug: values.slug });
-  await t.db.insert(profiles).values({ id, userId: `u-${id}`, displayName: id, roleTitle: "Peer Adviser", evaluationUrl: "https://forms.example/e", ...values });
+  await t.db.insert(profiles).values({ id, userId: `u-${id}`, displayName: id, roleTitle: "Peer Adviser", evaluationUrl: "https://forms.example/e", ...acceptedTerms, ...values });
   const [user] = await t.db.select().from(users).where(eq(users.id, `u-${id}`));
   const [row] = await t.db.select().from(profiles).where(eq(profiles.id, id));
   state.current = { user, profile: row };

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { eq } from "drizzle-orm";
 import { draftSocialLinks, profiles, reservedSlugs } from "@/lib/db/schema";
 import { findOrCreateUser } from "@/lib/auth/users";
-import { createTestDb } from "./helpers";
+import { createTestDb, acceptedTerms } from "./helpers";
 import { defaultAppearance, type ProfileAppearance } from "@/lib/profile-appearance";
 import { claimSlug } from "@/lib/profile-data";
 import { loadPublishedProfile } from "@/lib/public/published-profile";
@@ -23,7 +23,7 @@ const B = { user: { id: "" }, profile: { id: "" } };
 async function makeAccount(sub: string, slot: typeof A) {
   const user = await findOrCreateUser(t.db, { sub, email: `${sub}@example.test`, name: sub });
   const id = crypto.randomUUID();
-  await t.db.insert(profiles).values({ id, userId: user.id, displayName: sub });
+  await t.db.insert(profiles).values({ id, userId: user.id, displayName: sub, ...acceptedTerms });
   slot.user.id = user.id;
   slot.profile.id = id;
 }
