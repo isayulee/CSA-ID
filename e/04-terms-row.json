@@ -1,0 +1,16 @@
+[
+  {
+    "results": [
+      {
+        "slug": "verify-alex",
+        "status": "published",
+        "terms_version": "2026-12-04",
+        "terms_accepted_at": 1796394603
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  }
+]
