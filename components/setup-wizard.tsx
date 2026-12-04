@@ -116,18 +116,18 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
             </div>
           </div> : <div className="formStack">
             {step === 0 && <>
-              <label className="field">Display name<input value={name} maxLength={128} onChange={(event) => setName(event.target.value)} />{usesCsaForm && <small>Use Last Name, First Name. The CSA evaluation form is filled in with this name.</small>}</label>
+              <label className="field">Display name<input value={name} maxLength={128} onChange={(event) => setName(event.target.value)} />{usesCsaForm && <small>Use Last Name, First Name. The default evaluation form is filled in with this name.</small>}</label>
               <label className="field">Role or title<input value={roleTitle} maxLength={128} placeholder="Peer Adviser" onChange={(event) => setRoleTitle(event.target.value)} /></label>
             </>}
             {step === 1 && <div className="studentNumberSettings">
               <label className="field">
                 Your student number
                 <input type="text" inputMode="numeric" autoComplete="off" maxLength={32} value={studentNumber} onChange={(event) => setStudentNumber(event.target.value)} />
-                <small>Your student number fills in the CSA evaluation form, so students you advise do not have to type it.</small>
+                <small>Your student number fills in the default evaluation form, so students you advise do not have to type it.</small>
               </label>
               <label className="studentNumberVisibility">
                 <input type="checkbox" checked={showStudentNumber} onChange={(event) => setShowStudentNumber(event.target.checked)} />
-                <span>Show student number on my public profile card<small>When you publish with the CSA evaluation form, visitors can see your student number in the form and in the public page source, even if this setting is off.</small></span>
+                <span>Show student number on my public profile card<small>When you publish with the default evaluation form, visitors can see your student number in the form and in the public page source, even if this setting is off.</small></span>
               </label>
             </div>}
             {step === 2 && <div className="uploadRow">
@@ -149,7 +149,7 @@ export function SetupWizard({ initial }: { initial: DashboardData }) {
             </div>}
             {step === 4 && <>
               <p>This is how your Profile will look. Publishing makes it visible at <strong>{permanentUrl}</strong>.</p>
-              {usesCsaForm && <p>Your Profile links to the CSA evaluation form, filled in with your name and student number. You can set a different form on the dashboard.</p>}
+              {usesCsaForm && <p>Your Profile links to the default evaluation form, filled in with your name and student number. You can set a different form on the dashboard.</p>}
             </>}
           </div>}
           <p className={wizard.status} role="status">{message}</p>

@@ -56,9 +56,9 @@ describe("publish", () => {
     expect(await statusOf("noslug")).toBe("draft");
   });
 
-  it("refuses the CSA evaluation form, or a shown student number, without a student number", async () => {
+  it("refuses the default evaluation form, or a shown student number, without a student number", async () => {
     const csa = await seed("csa", { evaluationUrl: null });
-    expect(await publish(t.db, csa)).toEqual({ ok: false, status: 400, error: "Add your student number before publishing with the CSA evaluation form" });
+    expect(await publish(t.db, csa)).toEqual({ ok: false, status: 400, error: "Add your student number before publishing with the default evaluation form" });
     const shown = await seed("shown", { showStudentNumber: true });
     expect(await publish(t.db, shown)).toEqual({ ok: false, status: 400, error: "Enter a student number or turn off its display before publishing" });
   });
