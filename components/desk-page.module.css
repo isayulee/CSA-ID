@@ -1,4 +1,4 @@
-/* Public pages outside the Portal frame (report, not found) that take the Adviser Desk light palette.
+/* Public pages outside the Portal frame (report, not found, Terms, Privacy) that take the Adviser Desk light palette.
    Values mirror .desk in portal/adviser-desk.module.css until #201 moves them to app/globals.css. */
 .page {
   --paper: #fbf7f2;
@@ -47,3 +47,13 @@
 .page :global(.button):disabled { opacity: .55; cursor: not-allowed; }
 .page :global(.formStatus) { min-height: 24px; margin: 0; color: var(--muted); font-size: 15px; }
 .page :global(.textLink) { justify-self: start; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: .22em; }
+
+.document { width: min(760px, 100%); gap: 28px; }
+.document header { display: grid; gap: 10px; }
+.document section { display: grid; gap: 12px; }
+.document h2 { margin: 0; font-size: 21px; font-weight: 640; line-height: 1.25; letter-spacing: -.012em; }
+.document :is(p, li) { color: var(--text); font-size: 16px; line-height: 1.6; }
+.document ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.document li::marker { color: var(--accent); }
+.page .meta { color: var(--muted); font-size: 14px; }
+.page .notice { padding: 14px 16px; border: 1px solid var(--gold); border-radius: 8px; background: color-mix(in srgb, var(--gold) 16%, var(--surface)); color: var(--text); font-size: 15px; }
