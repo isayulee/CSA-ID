@@ -30,9 +30,11 @@ describe("Terms and Privacy Policy pages", () => {
     expect(html).toContain(`Effective ${PRIVACY.effectiveDate}`);
   });
 
-  it("says the text is not in force while owner facts are missing", () => {
-    expect(render(TermsPage).includes("nothing on this page is in force")).toBe(hasOwnerPlaceholders(TERMS));
-    expect(render(PrivacyPage).includes("nothing on this page is in force")).toBe(hasOwnerPlaceholders(PRIVACY));
+  it("ships final text with no owner placeholders or draft notice", () => {
+    expect(hasOwnerPlaceholders(TERMS)).toBe(false);
+    expect(hasOwnerPlaceholders(PRIVACY)).toBe(false);
+    expect(render(TermsPage)).not.toContain("nothing on this page is in force");
+    expect(render(PrivacyPage)).not.toContain("nothing on this page is in force");
   });
 
   it("links both pages from the site footer", () => {

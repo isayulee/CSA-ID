@@ -19,8 +19,8 @@ export function hasOwnerPlaceholders(document: LegalDocument): boolean {
   return JSON.stringify(document).includes(OWNER_PLACEHOLDER);
 }
 
-const OPERATOR = "[OWNER: the name of the person or organization that runs Adviser Desk]";
-const CONTACT = "[OWNER: a contact email address]";
+const OPERATOR = "the Adviser Desk team (Yuan Miguel Rubio, Lee and Isaac), students of Mapúa University";
+const CONTACT = "isayulee@gmail.com";
 
 export const TERMS: LegalDocument = {
   title: "Terms of Use",
@@ -104,7 +104,7 @@ export const TERMS: LegalDocument = {
       heading: "A free service with no guarantee",
       paragraphs: [
         "Adviser Desk is free. It runs on free hosting plans with daily limits, so parts of it can stop working for a while, for example new uploads when a storage limit is reached. We do not promise that it will always be available, fast, or free of errors, and we may change or stop it.",
-        "[OWNER: any limitation of liability or disclaimer wording you want, checked against the law that applies to you]",
+        "Adviser Desk is provided \"as is\" and \"as available\". To the extent the law allows, we are not responsible for losses that come from using it, from it being unavailable, or from content other users add. Nothing in these Terms limits any right the law says you always have, or our responsibility for our own fraud or bad faith.",
       ],
     },
     {
@@ -121,7 +121,7 @@ export const TERMS: LegalDocument = {
     },
     {
       heading: "Governing law",
-      paragraphs: ["[OWNER: the country or state whose law governs these Terms, and where disputes are resolved]"],
+      paragraphs: ["These Terms are governed by the laws of the Republic of the Philippines. Any dispute that cannot be settled by talking first goes to the proper courts of Manila."],
     },
     {
       heading: "Contact",
@@ -186,7 +186,7 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "Service logs",
       paragraphs: [
-        "Like most websites, our hosting provider, Cloudflare, records basic details of each request, such as the time, the page asked for, the IP address, and the browser. We use these logs only to find and fix errors and abuse. [OWNER: confirm how long these logs are kept on your Cloudflare plan]",
+        "Like most websites, our hosting provider, Cloudflare, records basic details of each request, such as the time, the page asked for, the IP address, and the browser. We use these logs only to find and fix errors and abuse. We keep these logs for up to 7 days.",
       ],
     },
     {
@@ -211,7 +211,8 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "Where your data is stored",
       paragraphs: [
-        "Everything is stored with Cloudflare: sign-in and Profile details in its D1 database, and images and Teaching Kit files in its Workers KV storage. Cloudflare runs data centers in many countries, so your data may be stored or passed through a country other than yours. [OWNER: confirm the storage location statement you want, and any cross-border transfer notice your law requires]",
+        "Everything is stored with Cloudflare: sign-in and Profile details in its D1 database, and images and Teaching Kit files in its Workers KV storage.",
+        "We store your data with Cloudflare, which runs servers in many countries. We do not choose the country. Your data may be stored or processed outside the Philippines. Google, which handles sign-in, also processes data outside the Philippines. We use these providers because they commit to protecting data, and we send them only what the service needs.",
       ],
     },
     {
@@ -222,9 +223,9 @@ export const PRIVACY: LegalDocument = {
         "Replaced photos: deleted when you upload a new one, or at your next publish or unpublish if your Published Profile still showed the old one.",
         "Your Slug: kept forever as a reserved word, without anything else about you, so it is never reused.",
         "IP addresses used to limit reports: 60 seconds.",
-        "Abuse Reports: [OWNER: how long reports are kept].",
+        "Abuse Reports: kept for as long as the service runs, so we can spot repeated abuse. A report holds the reason, the details written, the Profile's Slug and the time, and never the reporter's name or IP address. You can ask us to delete a report about you at isayulee@gmail.com.",
         "Records of Administrator actions: kept permanently, because they cannot be edited or deleted.",
-        "Advising Requests and advisee contact details: [OWNER: how long requests are kept].",
+        "Advising Requests and advisee contact details: kept while the service runs, so Peer Advisers and Administrators can follow up and report on advising. An advisee can ask at isayulee@gmail.com to have their details corrected or removed.",
         "Teaching Kit files that were uploaded but never used: deleted after about a day.",
       ]
     },
@@ -249,7 +250,7 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "Your rights and contact",
       paragraphs: [
-        "[OWNER: the privacy law that applies to you, the rights it gives (for example access, correction, objection, and complaint to a regulator), and the regulator's name]",
+        "We handle personal data under the Data Privacy Act of 2012 (Republic Act 10173) of the Philippines. You have the right to be informed about how we use your data, to see it, to correct it, to ask us to delete or block it, to object to its use, to get a copy of it, and to claim damages if it is misused. Write to the contact email below to use any of these rights. If we do not answer well, you can complain to the National Privacy Commission (privacy.gov.ph).",
         `Questions or requests about your data: ${CONTACT}.`,
       ],
     },
