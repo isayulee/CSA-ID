@@ -3,6 +3,7 @@ import { and, eq, exists, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "@/lib/auth/session";
 import { evaluationFormUrl, isCsaEvaluationForm } from "@/lib/evaluation-form";
+import { TERMS_VERSION } from "@/lib/legal";
 import { adminAuditLog, draftSocialLinks, profiles, publishedProfiles, publishedSocialLinks, sessions, users, type AdminAuditAction, type AdminAuditTarget, type Profile } from "@/lib/db/schema";
 
 /**
@@ -26,6 +27,18 @@ const isSuspended = (profileId: string) => and(eq(profiles.id, profileId), eq(pr
 const notSuspended = (profileId: string) => and(eq(profiles.id, profileId), ne(profiles.status, "suspended"));
 
 const SUSPENDED = { ok: false, status: 403, error: "This profile is suspended" } as const;
+const TERMS_NOT_ACCEPTED = { ok: false, status: 403, error: "Accept the current Terms of Use before publishing" } as const;
+
+/**
+ * Records that the User accepted `version` of the Terms. Only the current
+ * version is accepted, so a page opened before the Terms changed cannot accept
+ * the new text unseen. Returns false, writing nothing, for any other version.
+ */
+export async function acceptTerms(db: Db, userId: string, version: unknown) {
+  if (version !== TERMS_VERSION) return false;
+  await db.update(profiles).set({ termsVersion: TERMS_VERSION, termsAcceptedAt: unixNow() }).where(eq(profiles.userId, userId));
+  return true;
+}
 
 function snapshotDeleteStatements(db: Db, profileId: string) {
   return [
@@ -49,6 +62,7 @@ function unpublishStatements(db: Db, profileId: string) {
 export async function publish(db: Db, profile: Profile): Promise<PublishResult> {
   if (!profile.slug || !profile.displayName || !profile.roleTitle) return { ok: false, status: 400, error: "Add a permanent address, name, and role before publishing" };
   if (profile.status === "suspended") return SUSPENDED;
+  if (profile.termsVersion !== TERMS_VERSION) return TERMS_NOT_ACCEPTED;
   const evaluationUrl = profile.evaluationUrl || evaluationFormUrl;
   const usesCsaForm = isCsaEvaluationForm(evaluationUrl);
   if (usesCsaForm && !profile.studentNumber) return { ok: false, status: 400, error: "Add your student number before publishing with the default evaluation form" };

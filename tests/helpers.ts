@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { drizzle } from "drizzle-orm/d1";
 import { Miniflare } from "miniflare";
 import * as schema from "@/lib/db/schema";
+import { TERMS_VERSION } from "@/lib/legal";
 
 /** Runs one migration file, statement by statement, the way wrangler applies it. */
 export async function applyMigration(d1: D1Database, file: string) {
@@ -34,3 +35,6 @@ export async function multipartRequest(url: string, bytes: Uint8Array, type = "i
   const body = await encoded.arrayBuffer();
   return new Request(url, { method: "POST", body, headers: { origin: new URL(url).origin, "content-type": encoded.headers.get("content-type")!, "content-length": String(body.byteLength) } });
 }
+
+/** Profile columns for a User who has accepted the current Terms, which publish requires. */
+export const acceptedTerms = { termsVersion: TERMS_VERSION, termsAcceptedAt: 1_700_000_000 };
