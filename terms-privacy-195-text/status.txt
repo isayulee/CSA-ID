@@ -1,0 +1,2 @@
+terms anon 200 signed-in 200
+privacy anon 200 signed-in 200
