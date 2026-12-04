@@ -30,7 +30,6 @@
   padding: clamp(24px, 5vw, 44px);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--gold);
   border-radius: 12px;
 }
 
