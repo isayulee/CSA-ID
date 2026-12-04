@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section className="authPanel">
         <Brand />
         <div>
-          <h1>Sign in to Digital Profile</h1>
+          <h1>Sign in to Adviser Desk</h1>
           <p>Edit and preview your Draft Profile. Visitors can see only the details you publish. Approved Peer Advisers and Administrators can also open the private Portal.</p>
         </div>
         <Link className="googleButton" href="/login/google"><span aria-hidden="true">G</span>Continue with Google</Link>
