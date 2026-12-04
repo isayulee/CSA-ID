@@ -37,7 +37,7 @@ export default async function AdminScreenPage({ params }: { params: Promise<{ sc
     // Check access before the loading boundary: once streaming starts, the 404 status can no longer be sent.
     const actor = (await currentPortalAccount())?.actor;
     if (!actor?.isAdministrator) notFound();
-    return <PortalShell area="kit-drafts" preview={false}>
+    return <PortalShell area="kit-drafts" preview={false} showTasks showAdministration>
       <Suspense fallback={<KitDraftReviewsLoading />}><KitDraftQueue actor={actor} /></Suspense>
     </PortalShell>;
   }
