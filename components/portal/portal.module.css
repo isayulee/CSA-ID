@@ -226,6 +226,8 @@
   background: var(--panel);
 }
 .profileFields :global(.formStack) { gap: 20px; }
+.profileSkeleton span { display: block; height: 52px; margin-bottom: 14px; border-radius: 10px; background: var(--soft); }
+.profileSkeleton .profilePreview span { height: 420px; margin: 0; }
 .profileFields :global(.field) :is(input, textarea, select),
 .profileFields :global(.linkRow) :is(input, select) {
   min-width: 0;

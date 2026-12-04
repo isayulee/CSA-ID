@@ -245,6 +245,7 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
 
           {section === "Links" && <div className="formStack linksForm">
             <p className="sectionIntro">Add up to eight HTTPS links. Each platform can appear once.</p>
+            {links.length === 0 && <p><strong>You have no Social Links yet.</strong> Use Add social link to show one on your Profile.</p>}
             {links.map((link, index) => <div className="linkRow" key={`${link.service}-${index}`}><span className="dragHandle">{index + 1}</span><div><select value={link.service} aria-label={`Link ${index + 1} platform`} onChange={(event) => setLinks(links.map((item, itemIndex) => itemIndex === index ? { ...item, service: event.target.value as ProfileService } : item))}>{services.map((service) => <option key={service} value={service} disabled={links.some((item, itemIndex) => itemIndex !== index && item.service === service)}>{labels[service]}</option>)}</select><input type="url" value={link.url} placeholder={`https://${link.service}.com/…`} aria-label={`${labels[link.service]} URL`} onChange={(event) => setLinks(links.map((item, itemIndex) => itemIndex === index ? { ...item, url: event.target.value } : item))} /></div><button type="button" aria-label={`Remove ${labels[link.service]}`} onClick={() => setLinks(links.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></div>)}
             <button className={styles.secondary} disabled={links.length >= services.length} type="button" onClick={addLink}>Add social link</button>
           </div>}
