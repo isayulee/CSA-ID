@@ -31,7 +31,7 @@ describe("Notify on Teams", () => {
     const { chat, users, message } = parts((notice as { href: string }).href);
     expect(chat).toBe(CHAT);
     expect(users).toBe("advisee@mymail.mapua.edu.ph");
-    expect(message).toBe("Hi! I'm Amy Reyes, your CSA Peer Adviser for MATH146. Our session is on Mon, 7 Dec 2026 at 2:00 PM.");
+    expect(message).toBe("Hi! I'm Amy Reyes, your Peer Adviser for MATH146. Our session is on Mon, 7 Dec 2026 at 2:00 PM.");
   });
 
   it("encodes spaces as %20, not +, and keeps & and , inside the message", () => {
@@ -39,12 +39,12 @@ describe("Notify on Teams", () => {
     const { message, raw } = parts((notice as { href: string }).href);
     expect(raw).not.toContain("+");
     expect(raw.match(/&/g)).toHaveLength(1);
-    expect(message).toBe("Hi! I'm Ma. José Cruz & Co, Jr., your CSA Peer Adviser for Physics 1 + Lab. Our session is on Mon, 7 Dec 2026 at 2:00 PM.");
+    expect(message).toBe("Hi! I'm Ma. José Cruz & Co, Jr., your Peer Adviser for Physics 1 + Lab. Our session is on Mon, 7 Dec 2026 at 2:00 PM.");
   });
 
   it("leaves out the time when only a date is set, and the name when the Peer Adviser has none", () => {
     const notice = teamsNotice(request({ claimant: { userId: "amy", name: null }, scheduledStart: null }), "amy");
-    expect(parts((notice as { href: string }).href).message).toBe("Hi! I'm your CSA Peer Adviser for MATH146. Our session is on Mon, 7 Dec 2026.");
+    expect(parts((notice as { href: string }).href).message).toBe("Hi! I'm your Peer Adviser for MATH146. Our session is on Mon, 7 Dec 2026.");
   });
 
   it.each([

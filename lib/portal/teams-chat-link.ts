@@ -42,6 +42,6 @@ export function teamsNotice(request: NotifiableRequest, viewerId: string): Teams
   const when = request.scheduledStart
     ? `${scheduledDate(request.scheduledOn)} at ${scheduledTime(request.scheduledStart)}`
     : scheduledDate(request.scheduledOn);
-  const message = `Hi! ${who} CSA Peer Adviser for ${request.courseCode ?? request.courseText}. Our session is on ${when}.`;
+  const message = `Hi! ${who} Peer Adviser for ${request.courseCode ?? request.courseText}. Our session is on ${when}.`;
   return { href: `${CHAT}?users=${encodeURIComponent(request.contact.cardinalMail)}&message=${encodeURIComponent(message)}` };
 }

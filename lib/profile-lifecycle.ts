@@ -51,7 +51,7 @@ export async function publish(db: Db, profile: Profile): Promise<PublishResult> 
   if (profile.status === "suspended") return SUSPENDED;
   const evaluationUrl = profile.evaluationUrl || evaluationFormUrl;
   const usesCsaForm = isCsaEvaluationForm(evaluationUrl);
-  if (usesCsaForm && !profile.studentNumber) return { ok: false, status: 400, error: "Add your student number before publishing with the CSA evaluation form" };
+  if (usesCsaForm && !profile.studentNumber) return { ok: false, status: 400, error: "Add your student number before publishing with the default evaluation form" };
   if (profile.showStudentNumber && !profile.studentNumber) return { ok: false, status: 400, error: "Enter a student number or turn off its display before publishing" };
   const links = await db.select().from(draftSocialLinks).where(eq(draftSocialLinks.profileId, profile.id)).orderBy(draftSocialLinks.displayOrder);
   const now = unixNow();

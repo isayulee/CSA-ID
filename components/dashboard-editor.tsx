@@ -167,16 +167,16 @@ export function DashboardEditor({ initial }: { initial: DashboardData }) {
             <label className="field">Display name<input value={name} maxLength={128} onChange={(event) => setName(event.target.value)} /></label>
             <label className="field">Role or title<input value={roleTitle} maxLength={128} onChange={(event) => setRoleTitle(event.target.value)} /></label>
             <label className="field">Short bio<textarea value={bio} maxLength={500} rows={4} onChange={(event) => setBio(event.target.value)} /><span>{bio.length}/500</span></label>
-            <label className="field">Evaluation form URL<input type="url" value={evaluationUrl} placeholder="CSA evaluation form" onChange={(event) => setEvaluationUrl(event.target.value)} /><small>Leave blank to use the CSA evaluation form.</small></label>
+            <label className="field">Evaluation form URL<input type="url" value={evaluationUrl} placeholder="Default evaluation form" onChange={(event) => setEvaluationUrl(event.target.value)} /><small>Leave blank to use the default evaluation form.</small></label>
             <div className="studentNumberSettings">
               <label className="field">
                 Your student number
                 <input type="text" inputMode="numeric" autoComplete="off" maxLength={32} value={studentNumber} onChange={(event) => setStudentNumber(event.target.value)} />
-                {usesCsaForm && <small>Required for CSA evaluation prefill. Use Last Name, First Name for your display name.</small>}
+                {usesCsaForm && <small>Required to prefill the default evaluation form. Use Last Name, First Name for your display name.</small>}
               </label>
               <label className="studentNumberVisibility">
                 <input type="checkbox" checked={showStudentNumber} onChange={(event) => setShowStudentNumber(event.target.checked)} />
-                <span>Show student number on my public profile card<small>{usesCsaForm ? "When you publish with the CSA evaluation form, visitors can see your student number in the form and in the public page source, even if this setting is off." : "Applies when you publish."}</small></span>
+                <span>Show student number on my public profile card<small>{usesCsaForm ? "When you publish with the default evaluation form, visitors can see your student number in the form and in the public page source, even if this setting is off." : "Applies when you publish."}</small></span>
               </label>
             </div>
             <div className="field">

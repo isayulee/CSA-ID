@@ -18,7 +18,7 @@ export function ProfileCard({
   compact = false,
   name = "Alex Santos",
   roleTitle = "Peer Adviser",
-  bio = "Peer Adviser for tutoring sessions at the Center for Student Advising.",
+  bio = "Peer Adviser for one-on-one tutoring sessions.",
   studentNumber,
   primary = "#b5121b",
   avatarUrl,
