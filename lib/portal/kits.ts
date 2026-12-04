@@ -236,13 +236,21 @@ export async function readKit(db: PortalDb, actor: PortalActor, id: string) {
   } };
 }
 
+/** A Kit Draft in the review queue, as `listPendingKitDrafts` returns it. */
+export type PendingKitDraft = {
+  versionId: string; kitId: string; courseCode: string; academicYear: number; term: number;
+  title: string; body: string; authorName: string | null; baseVersionId: string | null;
+  createdAt: number; updatedAt: number; stale: boolean; items: ItemView[];
+};
+
 /**
  * The review queue for Administrators: every pending Kit Draft, oldest first,
  * with its items. `stale` flags a draft written against a version that is no
  * longer current, because approving it replaces the newer content.
  */
-export async function listPendingKitDrafts(db: PortalDb, actor: PortalActor): Promise<PortalResult> {
-  if (!actor.isAdministrator) return portalFail(403, "Forbidden");
+export async function listPendingKitDrafts(db: PortalDb, actor: PortalActor):
+  Promise<{ status: 403; body: { error: string } } | { status: 200; body: { drafts: PendingKitDraft[] } }> {
+  if (!actor.isAdministrator) return { status: 403, body: { error: "Forbidden" } };
   const rows = await db.select({
     versionId: kitVersions.id, kitId: teachingKits.id, courseCode: teachingKits.courseCode, academicYear: teachingKits.academicYear, term: teachingKits.term,
     title: kitVersions.title, body: kitVersions.body, authorName: users.name, baseVersionId: kitVersions.baseVersionId, currentVersionId: teachingKits.currentVersionId,

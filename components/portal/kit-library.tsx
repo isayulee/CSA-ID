@@ -11,7 +11,7 @@ type Draft = { kitId: string; versionId: string; title: string; status: string; 
 type Version = { title: string; body: string; items: Item[] };
 type KitDetail = { kit: Kit; current: Version | null; myDraft: (Version & { status: string; reviewNote: string | null }) | null };
 
-function academicTerm({ academicYear, term }: Kit) {
+export function academicTerm({ academicYear, term }: Pick<Kit, "academicYear" | "term">) {
   return `${academicYear}–${academicYear + 1} · Term ${term}`;
 }
 
@@ -61,14 +61,15 @@ export function KitLibrary() {
   </>;
 }
 
-function Materials({ version }: { version: Version }) {
+/** A version's body and material links; `newTab` keeps the current page, such as a half-written review note. */
+export function Materials({ version, newTab = false }: { version: Version; newTab?: boolean }) {
   return <>
     {version.body && <p className={styles.materialBody}>{version.body}</p>}
     {version.items.length > 0 && <ul>
       {version.items.map((item, index) => {
         const href = item.kind === "pdf" && item.fileId ? `/api/portal/kit-files/${encodeURIComponent(item.fileId)}` : item.url;
         const kind = { pdf: "PDF", drive: "Google Drive", youtube: "YouTube" }[item.kind];
-        return href && <li key={index}><a href={href}>{item.label} ({kind})</a></li>;
+        return href && <li key={index}><a href={href} {...newTab && { target: "_blank", rel: "noreferrer" }}>{item.label} ({kind})</a></li>;
       })}
     </ul>}
   </>;

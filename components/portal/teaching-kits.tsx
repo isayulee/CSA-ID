@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { academicTerm, peerId, updatePreview, type Course, type Kit, type KitDraft } from "./model";
@@ -95,54 +94,4 @@ export function KitDraftDialog({ kit, draft, availableCourses }: {
       </div>
     </form>
   </dialog>;
-}
-
-export function KitReviews({ drafts, approvedKits }: {
-  drafts: readonly KitDraft[];
-  approvedKits: readonly Kit[];
-}) {
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const pending = drafts.filter((item) => item.state === "pending");
-
-  function review(event: FormEvent<HTMLFormElement>, draft: KitDraft) {
-    event.preventDefault();
-    setNotice("");
-    setError("");
-    const reject = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "reject";
-    const note = String(new FormData(event.currentTarget).get("note") ?? "").trim();
-    if (reject && !note) { setError("Enter a review note before rejecting the Kit Draft."); return; }
-    updatePreview((state) => ({
-      ...state,
-      drafts: state.drafts.map((item) => item === draft ? { ...item, state: reject ? "rejected" : "approved", note } : item),
-      kits: reject ? state.kits : [
-        ...state.kits.filter((item) => item.id !== draft.id),
-        { id: draft.id, course: draft.course, year: draft.year, term: draft.term, title: draft.title, body: draft.body, link: draft.link, pdf: draft.pdf, revision: crypto.randomUUID() },
-      ],
-    }));
-    setNotice(reject ? "Kit Draft rejected." : "Kit Draft approved. The new version is now available in the preview.");
-  }
-
-  return <>
-    <header className={styles.pageHeading}><div><h1>Kit Draft reviews</h1><p>Review proposed Teaching Kit versions before making them available.</p></div></header>
-    <p role="status">{notice}</p>
-    <p role="alert" className={styles.error}>{error}</p>
-    {pending.length === 0 && <p className={styles.panel}>No Kit Drafts are waiting for review.</p>}
-    <div className={styles.stack}>{pending.map((draft) => {
-      const approved = approvedKits.find((kit) => kit.id === draft.id);
-      const approvedVersion = approved?.revision ?? approved?.id ?? "";
-      const isStale = approvedVersion !== draft.base;
-      return <form key={`${draft.id}-${draft.author}`} className={`${styles.panel} ${styles.stack}`} onSubmit={(e) => review(e, draft)}>
-      <span className={styles.badge} data-status="pending">Pending review</span><h2>{draft.title}</h2>
-      <small>{draft.course} · {academicTerm(draft.year, draft.term)}</small>
-      <p className={styles.materialBody}>{draft.body}</p>
-      {draft.link && validMaterialLink(draft.link) && <a href={draft.link} target="_blank" rel="noreferrer">Review linked material in a new tab</a>}
-      {draft.pdf && <small>Sample attachment: {draft.pdf}</small>}
-      {isStale && <p><strong>Older version.</strong> Approving this Kit Draft will replace the current approved version.</p>}
-      {approved && <Link href={`/portal/kits/${draft.id}`}>Compare with the approved Teaching Kit</Link>}
-      <label className={styles.field}>Review note (required for rejection)<textarea name="note" maxLength={1000} rows={2} /></label>
-      <div className={styles.flex}><button className={styles.button} value="approve">Approve Kit Draft</button><button className={styles.secondary} value="reject">Reject Kit Draft</button></div>
-      </form>;
-    })}</div>
-  </>;
 }
