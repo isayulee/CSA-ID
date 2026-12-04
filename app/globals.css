@@ -151,20 +151,12 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
     to { translate: none; }
   }
 
-  @keyframes heroTileWave {
-    0%, 100% { translate: none; scale: 1; }
-    45% { translate: 0 -4px; scale: .92; }
-  }
-
   [data-enter] .heroCopy { animation: heroEnter .55s cubic-bezier(.16, 1, .3, 1); }
   [data-enter] :is(.editorWindow, .heroCard) {
     animation: heroSettle .65s cubic-bezier(.16, 1, .3, 1) backwards;
   }
   [data-enter] .editorWindow { --hero-offset: 8px; }
   [data-enter] .heroCard { --hero-offset: 14px; animation-delay: .08s; }
-  [data-enter] .heroSquares span { animation: heroTileWave 2.6s ease-in-out; }
-  [data-enter] .heroSquares span:nth-child(3n + 2) { animation-delay: 80ms; }
-  [data-enter] .heroSquares span:nth-child(3n) { animation-delay: 160ms; }
 }
 
 @media (max-width: 1080px) {
@@ -225,6 +217,11 @@ h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
 .profileCover span:nth-child(2) { width: 28px; height: 28px; left: 18px; bottom: 18px; background: #3f3b3a; }
 .profileCover span:nth-child(3) { width: 46px; height: 46px; left: 70px; top: 14px; border-radius: 0; background: #fffdf8; transform: none; }
 .avatar { background: var(--red-dark); }
+.heroCard .profileCover { background: var(--soft); }
+.heroCard .profileCover span { border-radius: 50%; }
+.heroCard .profileCover span:nth-child(1) { width: 160px; height: 160px; right: -36px; top: -70px; background: var(--action); }
+.heroCard .profileCover span:nth-child(2) { width: 90px; height: 90px; left: -24px; bottom: -50px; top: auto; background: var(--line); }
+.heroCard .profileCover span:nth-child(3) { width: 34px; height: 34px; left: 42%; top: 22px; background: var(--white); }
 
 .mechanismSection,
 .homeFooter { background: var(--red-dark); color: var(--white); }

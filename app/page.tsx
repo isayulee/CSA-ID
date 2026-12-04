@@ -10,8 +10,8 @@ export default function Home() {
         <section className="hero" data-enter>
           <div className="shell heroGrid">
             <div className="heroCopy">
-              <h1>Find your Peer Adviser after a tutoring session</h1>
-              <p className="heroLead">Tap your Peer Adviser’s NFC Card to open their Published Profile, find their Social Links, and complete the session evaluation.</p>
+              <h1>One desk for your peer advising team</h1>
+              <p className="heroLead">Each Peer Adviser gets a Published Profile that opens from their NFC Card, plus a private Portal for Teaching Kits and Advising Requests.</p>
               <div className="buttonRow">
                 <Link className="button" href="/login">Sign in with Google</Link>
                 <Link className="buttonSecondary" href="/id/demo">View a sample Profile</Link>
@@ -39,13 +39,13 @@ export default function Home() {
         <section className="mechanismSection">
           <div className="shell mechanismGrid">
             <div>
-              <h2>Prepare for your next session</h2>
-              <p>Approved Peer Advisers can use the private Portal to find Teaching Kits and coordinate Advising Requests.</p>
+              <h2>What Adviser Desk does</h2>
+              <p>Anyone who taps an NFC Card sees the Peer Adviser’s Published Profile. Behind sign-in, the Portal is where Peer Advisers prepare and coordinate.</p>
             </div>
             <ol className="stepList">
-              <li><span>01</span><div><h3>Sign in with Google</h3><p>Open your Draft Profile. Administrators can sign in the same way to review Abuse Reports.</p></div></li>
-              <li><span>02</span><div><h3>Add session details</h3><p>Choose your photo, links, background, and evaluation form.</p></div></li>
-              <li><span>03</span><div><h3>Publish your Profile</h3><p>Share the permanent URL on your NFC Card. You can publish updates to the same URL.</p></div></li>
+              <li><span>01</span><div><h3>Publish your Profile</h3><p>Add your photo, Social Links and evaluation form to a Draft Profile, then publish it to one permanent URL for your NFC Card.</p></div></li>
+              <li><span>02</span><div><h3>Prepare in the Portal</h3><p>Find the Teaching Kit for each Course, and see which Peer Advisers Matching suggests for each Advising Request.</p></div></li>
+              <li><span>03</span><div><h3>Keep Profiles safe</h3><p>Visitors can file an Abuse Report on a Published Profile. Administrators review each one.</p></div></li>
             </ol>
           </div>
         </section>
