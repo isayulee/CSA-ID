@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/board-in-review.sh <pull request number>
 # Puts every issue the pull request closes in the In review column of the CSA-ID Kanban Project.
-# Safe to rerun. Needs `gh` with the `project` scope (`gh auth refresh -s project`).
+# Safe to rerun. Needs `gh` with the `project` and `read:org` scopes (`gh auth refresh -s project,read:org`).
 set -euo pipefail
 source "$(dirname "$0")/lib/board.sh"
 

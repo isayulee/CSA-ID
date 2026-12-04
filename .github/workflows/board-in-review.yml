@@ -4,7 +4,7 @@ name: Board in review
 # Runs on pull_request: GitHub blocks pull_request_target on public repositories by default.
 # Pull requests from forks don't get the secret, so the job skips them. It runs the base branch's script.
 # GITHUB_TOKEN can't write a user-owned Project, so this reads a classic token with the
-# `project` scope from the BOARD_PROJECT_TOKEN secret.
+# `project` and `read:org` scopes from the BOARD_PROJECT_TOKEN secret.
 
 on:
   pull_request:

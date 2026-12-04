@@ -1,5 +1,5 @@
 # Shared helpers for the CSA-ID Kanban Project (project 1, owner isayulee). Source it, then call board_load once.
-# Needs `gh` with the `project` scope.
+# Needs `gh` with the `project` and `read:org` scopes: `gh project --owner` looks the owner up as an organization first and fails with "unknown owner type" without `read:org`.
 
 OWNER=isayulee
 REPO=isayulee/CSA-ID
