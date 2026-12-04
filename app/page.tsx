@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ProfileCard } from "@/components/profile-card";
 import { SiteHeader } from "@/components/site-header";
-import { MapuaSquares } from "@/components/mapua-squares";
 
 export default function Home() {
   return (
@@ -20,7 +19,6 @@ export default function Home() {
               <p className="heroFact">Peer Advisers and Administrators use the same Google sign-in.</p>
             </div>
             <div className="heroVisual" aria-hidden="true">
-              <MapuaSquares className="heroSquares" />
               <div className="editorWindow">
                 <div className="windowBar"><span /><span /><span /><b>Profile editor</b></div>
                 <div className="editorBody">
