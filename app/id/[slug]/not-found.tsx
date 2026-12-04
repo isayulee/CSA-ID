@@ -1,12 +1,13 @@
 import Link from "next/link";
+import styles from "@/components/desk-page.module.css";
 
 export default function ProfileUnavailable() {
   return (
-    <main className="publicProfile">
-      <section className="publicCard">
+    <main className={styles.page}>
+      <section className={styles.panel}>
         <h1>Profile unavailable</h1>
-        <p className="publicBio">This profile is not available.</p>
-        <Link className="reportLink" href="/">Back to home</Link>
+        <p>This profile is not available.</p>
+        <Link className="textLink" href="/">Back to home</Link>
       </section>
     </main>
   );

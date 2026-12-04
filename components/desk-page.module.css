@@ -1,0 +1,50 @@
+/* Public pages outside the Portal frame (report, not found) that take the Adviser Desk light palette.
+   Values mirror .desk in portal/adviser-desk.module.css until #201 moves them to app/globals.css. */
+.page {
+  --paper: #fbf7f2;
+  --surface: #fffcf8;
+  --soft: #f5ebe3;
+  --text: #281e1c;
+  --muted: #675752;
+  --line: #dfcfc5;
+  --control: #ad9388;
+  --accent: #931d30;
+  --button: #941d30;
+  --button-hover: color-mix(in srgb, var(--button) 88%, black);
+  --gold: #e9ae57;
+  --focus: #aa2539;
+  color-scheme: light;
+  accent-color: var(--accent);
+  background: var(--paper);
+  color: var(--text);
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 48px);
+}
+
+.panel {
+  width: min(600px, 100%);
+  display: grid;
+  gap: 20px;
+  padding: clamp(24px, 5vw, 44px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 12px;
+}
+
+.page :is(h1, p) { margin: 0; }
+.page h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 660; line-height: 1.12; letter-spacing: -.028em; overflow-wrap: anywhere; text-wrap: balance; }
+.page p { color: var(--muted); font-size: 17px; line-height: 1.5; }
+.page ::selection { background: var(--gold); color: #281619; }
+.page :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+
+.page :global(.reportForm) { display: grid; gap: 20px; }
+.page :global(.field) { color: var(--text); font-size: 15px; font-weight: 600; }
+.page :global(.field) :is(select, textarea) { border: 1px solid var(--control); border-radius: 8px; background: var(--surface); color: var(--text); padding: 12px 13px; }
+.page :global(.button) { justify-self: start; background: var(--button); border-color: var(--button); color: white; transform: none; }
+.page :global(.button):not(:disabled):hover { background: var(--button-hover); transform: none; }
+.page :global(.button):disabled { opacity: .55; cursor: not-allowed; }
+.page :global(.formStatus) { min-height: 24px; margin: 0; color: var(--muted); font-size: 15px; }
+.page :global(.textLink) { justify-self: start; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: .22em; }
