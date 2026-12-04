@@ -19,7 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {process.env.NODE_ENV === "development" && <Link className="textLink localDemoLink" href="/login/demo">Use local development account</Link>}
         {process.env.NODE_ENV === "development" && <Link className="textLink" href="/portal">Open the local Portal preview</Link>}
         {error && <p className="authError" role="alert">{error === "not-configured" ? "Google sign-in needs its client credentials before it can start." : "Google sign-in could not be completed. Please try again."}</p>}
-        <p className="authTerms">By continuing, you confirm you are at least 18 and agree to the Terms and Privacy Policy.</p>
+        <p className="authTerms">By continuing, you confirm you are at least 18 and agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
       </section>
       <aside className="authAside" aria-label="Product information">
         <p>One permanent URL for your NFC Card</p>
