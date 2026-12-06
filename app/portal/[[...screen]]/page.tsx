@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { Scheduler, SchedulerLoading } from "@/components/portal/scheduler";
 import { SchedulerErrorBoundary } from "@/components/portal/scheduler-error";
+import { SchedulerSheet } from "@/components/portal/scheduler-sheet";
 import { loadScheduler as loadRequestManager, type SchedulerQuery } from "@/lib/portal/scheduler";
 import { PortalOverview, PortalOverviewLoading } from "@/components/portal/portal-overview";
 import { PortalOverviewErrorBoundary } from "@/components/portal/portal-overview-error";
@@ -9,11 +9,11 @@ import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
 import { getDb } from "@/lib/db";
 import { loadProjectManagement } from "@/lib/portal/project-admin";
-import { requirePeerAdviserPage } from "@/lib/portal/access";
+import { requirePeerAdviserPage, type PortalActor } from "@/lib/portal/access";
 import { loadScheduler } from "@/lib/portal/advising-requests";
 import { listProjects, loadBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
 import { notFound } from "next/navigation";
-import { AdviserDesk, ReadOnlyScheduler } from "@/components/portal/adviser-desk";
+import { AdviserDesk } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
 
 export const metadata = { robots: { index: false, follow: false } };
@@ -25,6 +25,11 @@ type PortalPageProps = {
 
 async function RequestManager({ query }: { query: SchedulerQuery }) {
   return <Scheduler data={await loadRequestManager(query)} />;
+}
+
+async function SheetLoader({ actor, requestId }: { actor: PortalActor; requestId?: string }) {
+  const data = await loadScheduler(getDb(), actor);
+  return <SchedulerSheet key={requestId} {...data} requestId={requestId} isAdministrator={actor.isAdministrator} />;
 }
 
 export default async function PortalPage({ params, searchParams }: PortalPageProps) {
@@ -43,17 +48,15 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
   if (area === "scheduler" && screen.length === 1) {
     const actor = await requirePeerAdviserPage();
     const query = await searchParams;
-    const { request } = query;
-    if (query.manage === "1") return <PortalShell area="scheduler" preview={false} showTasks showAdministration={actor.isAdministrator}>
-      <Link href="/portal/scheduler">Sheet View</Link>
-      <SchedulerErrorBoundary>
-        <Suspense fallback={<SchedulerLoading />}><RequestManager query={query} /></Suspense>
-      </SchedulerErrorBoundary>
-    </PortalShell>;
-    const requestId = typeof request === "string" ? request : undefined;
+    const isManage = query.manage === "1";
+    const mode = isManage ? "manage" : "sheet";
+    const requestId = typeof query.request === "string" ? query.request : undefined;
     return <PortalShell area="scheduler" preview={false} showTasks showAdministration={actor.isAdministrator}>
-      <Link href="/portal/scheduler?manage=1">Manage Advising Requests</Link>
-      <ReadOnlyScheduler key={requestId} {...await loadScheduler(getDb(), actor)} requestId={requestId} />
+      <SchedulerErrorBoundary mode={mode}>
+        <Suspense fallback={<SchedulerLoading mode={mode} />}>
+          {isManage ? <RequestManager query={query} /> : <SheetLoader actor={actor} requestId={requestId} />}
+        </Suspense>
+      </SchedulerErrorBoundary>
     </PortalShell>;
   }
   if (area === "tasks" && screen.length <= 2) {
