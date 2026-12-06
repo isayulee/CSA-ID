@@ -7,11 +7,12 @@ import { PortalOverview, PortalOverviewLoading } from "@/components/portal/porta
 import { PortalOverviewErrorBoundary } from "@/components/portal/portal-overview-error";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { TasksBoard, TasksProjects } from "@/components/portal/tasks";
+import { TasksLoading, TasksLoadError, TasksProjectsErrorBoundary } from "@/components/portal/tasks-states";
 import { getDb } from "@/lib/db";
 import { loadProjectManagement } from "@/lib/portal/project-admin";
 import { requirePeerAdviserPage } from "@/lib/portal/access";
 import { loadScheduler } from "@/lib/portal/advising-requests";
-import { listProjects, loadBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
+import { boardContext, listProjects, loadAccessibleBoard, taskAssigneeOptions } from "@/lib/portal/tasks";
 import { notFound } from "next/navigation";
 import { AdviserDesk, ReadOnlyScheduler } from "@/components/portal/adviser-desk";
 import { readCurrentProfileEditor } from "@/lib/profile-editor-data";
@@ -25,6 +26,34 @@ type PortalPageProps = {
 
 async function RequestManager({ query }: { query: SchedulerQuery }) {
   return <Scheduler data={await loadRequestManager(query)} />;
+}
+
+type TasksDb = ReturnType<typeof getDb>;
+type TasksActor = Awaited<ReturnType<typeof requirePeerAdviserPage>>;
+
+async function ProjectsContent({ db, actor }: { db: TasksDb; actor: TasksActor }) {
+  const [projects, projectManagement] = await Promise.all([
+    listProjects(db, actor),
+    loadProjectManagement(db, actor),
+  ]);
+  return <TasksProjects projects={projects} projectManagement={projectManagement} />;
+}
+
+async function BoardContent({ db, actor, context }: {
+  db: TasksDb; actor: TasksActor; context: NonNullable<Awaited<ReturnType<typeof boardContext>>>;
+}) {
+  const { board, access } = context;
+  const result = await Promise.all([
+    loadAccessibleBoard(db, context),
+    access.manage && board.archivedAt === null && access.project.archivedAt === null
+      ? taskAssigneeOptions(db, access.project.id) : [],
+  ]).catch((error: unknown) => {
+    console.error("Could not load Board data", error);
+    return null;
+  });
+  if (!result) return <TasksLoadError board />;
+  const [data, assignees] = result;
+  return <TasksBoard data={data} viewerId={actor.user.id} assignees={assignees} />;
 }
 
 export default async function PortalPage({ params, searchParams }: PortalPageProps) {
@@ -60,22 +89,21 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
     const actor = await requirePeerAdviserPage();
     const db = getDb();
 
-    if (!itemId) {
-      const [projects, projectManagement] = await Promise.all([
-        listProjects(db, actor),
-        loadProjectManagement(db, actor),
-      ]);
-      return <PortalShell area="tasks" preview={false} showTasks showAdministration={actor.isAdministrator}>
-        <TasksProjects projects={projects} projectManagement={projectManagement} />
-      </PortalShell>;
-    }
+    if (!itemId) return <PortalShell area="tasks" preview={false} showTasks showAdministration={actor.isAdministrator}>
+      <TasksProjectsErrorBoundary>
+        <Suspense fallback={<TasksLoading />}><ProjectsContent db={db} actor={actor} /></Suspense>
+      </TasksProjectsErrorBoundary>
+    </PortalShell>;
 
-    const board = await loadBoard(db, actor, itemId);
-    if (!board) notFound();
-    const assignees = board.project.manage && !board.board.archived && !board.project.archived
-      ? await taskAssigneeOptions(db, board.project.id) : [];
+    const context = await boardContext(db, actor, itemId).catch((error: unknown) => {
+      console.error("Could not check Board access", error);
+      return undefined;
+    });
+    if (context === null) notFound();
     return <PortalShell area="tasks" preview={false} showTasks showAdministration={actor.isAdministrator}>
-      <TasksBoard data={board} viewerId={actor.user.id} assignees={assignees} />
+      {context ? <Suspense fallback={<TasksLoading boardName={context.board.name} />}>
+        <BoardContent db={db} actor={actor} context={context} />
+      </Suspense> : <TasksLoadError board />}
     </PortalShell>;
   }
 

@@ -47,7 +47,8 @@
 .project {
   display: grid;
   min-width: 0;
-  padding: 10px 12px 6px;
+  gap: 5px;
+  padding: 15px;
   border: 1px solid var(--rule);
   border-radius: 12px;
   background: var(--panel);
@@ -59,6 +60,7 @@
 .boardRow .controls { margin: 0 8px 8px; }
 .tasks .boardRow > a {
   width: 100%;
+  gap: 10px;
   padding: 4px 8px;
   border-radius: 6px;
   font-weight: 650;
@@ -263,3 +265,29 @@
 }
 .projectFields > label { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }
 .projectFields > button { justify-self: start; }
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tasks .views button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+.focusBoard { min-width: 0; }
+.columnHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.columnHeading h2 { font-size: 17px; }
+.columnHeading span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.projectSkeleton, .empty {
+  min-height: 72px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
