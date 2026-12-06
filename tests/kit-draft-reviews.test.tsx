@@ -46,6 +46,12 @@ describe("Kit Draft reviews screen", () => {
     expect(screen.getByText("Could not load the Kit Drafts. Reload to try again.").getAttribute("role")).toBe("alert");
   });
 
+  it("retries loading the queue when the load failed", () => {
+    render(<KitDraftReviews drafts={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("keeps the heading while loading and announces the load", () => {
     render(<KitDraftReviewsLoading />);
     expect(screen.getByRole("heading", { level: 1, name: "Kit Draft reviews" })).toBeTruthy();
