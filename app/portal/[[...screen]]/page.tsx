@@ -52,7 +52,7 @@ export default async function PortalPage({ params, searchParams }: PortalPagePro
     const mode = isManage ? "manage" : "sheet";
     const requestId = typeof query.request === "string" ? query.request : undefined;
     return <PortalShell area="scheduler" preview={false} showTasks showAdministration={actor.isAdministrator}>
-      <SchedulerErrorBoundary mode={mode}>
+      <SchedulerErrorBoundary key={mode} mode={mode}>
         <Suspense fallback={<SchedulerLoading mode={mode} />}>
           {isManage ? <RequestManager query={query} /> : <SheetLoader actor={actor} requestId={requestId} />}
         </Suspense>

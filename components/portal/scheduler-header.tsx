@@ -17,7 +17,7 @@ export function SchedulerHeader({ mode }: { mode: SchedulerMode }) {
       </div>
       <nav className={styles.viewSwitch} aria-label="Scheduler views">
         <Link href="/portal/scheduler" aria-current={mode === "sheet" ? "page" : undefined}>
-          Sheet View
+          Schedule sheets
         </Link>
         <Link href="/portal/scheduler?manage=1" aria-current={mode === "manage" ? "page" : undefined}>
           Manage Advising Requests
