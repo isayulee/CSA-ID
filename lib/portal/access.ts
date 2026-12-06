@@ -94,6 +94,12 @@ export function runPortalMutation(
   });
 }
 
+type PortalAdminAction = (deps: PortalAdminDeps, actor: Actor, raw: unknown) => Promise<PortalResult>;
+
+function performPortalAdminAction(action: PortalAdminAction, user: Actor, raw: unknown) {
+  return action({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, user, raw);
+}
+
 /**
  * Runs one Administrator action in the Portal. Like the other Administrator
  * routes, a User who is not on the allowlist gets the signed-out 401 and their
@@ -101,9 +107,20 @@ export function runPortalMutation(
  */
 export function runPortalAdminAction(
   request: Request,
-  action: (deps: PortalAdminDeps, actor: Actor, raw: unknown) => Promise<PortalResult>,
+  action: PortalAdminAction,
   { maxBytes = 4096 }: { maxBytes?: number } = {},
 ) {
-  return runMutation(request, getCurrentAdministrator, (account, raw) =>
-    action({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, account.user, raw), { maxBytes });
+  return runMutation(request, getCurrentAdministrator, (account, raw) => performPortalAdminAction(action, account.user, raw), { maxBytes });
+}
+
+/** Like `runPortalAdminAction`, but a signed-in User who is not on the allowlist gets a 403, still before their body is parsed. */
+export function runForbiddingPortalAdminAction(
+  request: Request,
+  action: PortalAdminAction,
+  { maxBytes = 4096 }: { maxBytes?: number } = {},
+) {
+  return runMutation(request, getCurrentAccount, (account, raw) => performPortalAdminAction(action, account.user, raw), {
+    maxBytes,
+    authorize: (account) => isAdministrator(account.user, getBindings().ADMIN_GOOGLE_SUBS),
+  });
 }
