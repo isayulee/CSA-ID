@@ -43,17 +43,17 @@ async function BoardContent({ db, actor, context }: {
   db: TasksDb; actor: TasksActor; context: NonNullable<Awaited<ReturnType<typeof boardContext>>>;
 }) {
   const { board, access } = context;
-  try {
-    const [data, assignees] = await Promise.all([
-      loadAccessibleBoard(db, context),
-      access.manage && board.archivedAt === null && access.project.archivedAt === null
-        ? taskAssigneeOptions(db, access.project.id) : [],
-    ]);
-    return <TasksBoard data={data} viewerId={actor.user.id} assignees={assignees} />;
-  } catch (error) {
+  const result = await Promise.all([
+    loadAccessibleBoard(db, context),
+    access.manage && board.archivedAt === null && access.project.archivedAt === null
+      ? taskAssigneeOptions(db, access.project.id) : [],
+  ]).catch((error: unknown) => {
     console.error("Could not load Board data", error);
-    return <TasksLoadError board />;
-  }
+    return null;
+  });
+  if (!result) return <TasksLoadError board />;
+  const [data, assignees] = result;
+  return <TasksBoard data={data} viewerId={actor.user.id} assignees={assignees} />;
 }
 
 export default async function PortalPage({ params, searchParams }: PortalPageProps) {
