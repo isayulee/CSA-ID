@@ -23,7 +23,7 @@ Mutations need `-H "Origin: $BASE" -H 'content-type: application/json'`.
 - **Note and update.** A: `POST .../notes {"requestId","body"}` returns 200 with `noteId`; `POST .../update` changes status.
 - **Give back.** A: `POST .../give-back {"requestId"}` returns 200; `claimed_by_user_id` is null again.
 - **Matching.** Open an unclaimed request in the Manage view: the suggestions list ranks Peer Advisers, or says why there are none. A Peer Adviser needs Courses and free hours (`settings`) for a suggestion to appear.
-- **Assign (Administrator).** As a Peer Adviser, `POST /api/admin/advising-requests/assign {"requestId","userId"}` returns 401. After `role.sh admin --local` it returns 200 and `claimed_by_user_id` is the chosen User.
+- **Assign (Administrator).** As a Peer Adviser, `POST /api/admin/advising-requests/assign {"requestId","userId"}` returns 403 and `claimed_by_user_id` stays null. After `role.sh admin --local` it returns 200 and `claimed_by_user_id` is the chosen User.
 
 ## Owner scoping
 
