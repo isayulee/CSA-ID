@@ -376,7 +376,7 @@
   white-space: nowrap;
 }
 
-.badge[data-tone="pending"] {
+.badge[data-tone="highlight"] {
   border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
   background: color-mix(in srgb, var(--gold) 24%, var(--surface));
 }

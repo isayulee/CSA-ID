@@ -1,9 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { OpenReport } from "@/lib/admin";
+import { AdminHeading, AdminLoadError, AdminLoadingSkeleton } from "./portal/admin-states";
 import styles from "./portal/admin.module.css";
+
+const TITLE = "Abuse Reports";
+const LEAD = "Open reports, newest first. Every action needs a reason and is recorded in the audit log.";
 
 const REASON_LABELS: Record<string, string> = {
   "impersonation": "Impersonation",
@@ -27,31 +30,14 @@ const reportDateTime = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
 });
 
-function Heading() {
-  return (
-    <header className={styles.heading}>
-      <h1>Abuse Reports</h1>
-      <p>Open reports, newest first. Every action needs a reason and is recorded in the audit log.</p>
-    </header>
-  );
+export function AdminReportsLoading() {
+  return <AdminLoadingSkeleton title={TITLE} lead={LEAD} status="Loading Abuse Reports…" />;
 }
 
-export function AdminReportsLoading() {
-  return (
-    <div className={styles.page}>
-      <Heading />
-      <p role="status" className={styles.loadingStatus}>Loading Abuse Reports…</p>
-      <div className={styles.skeletonList} aria-hidden="true">
-        {[0, 1].map((item) => (
-          <div key={item} className={styles.skeletonCard}>
-            <span className={styles.skeletonHeading} />
-            <span className={styles.skeletonLine} />
-            <span className={styles.skeletonControl} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+function profileStatusTone(status: OpenReport["profileStatus"]) {
+  if (status === "suspended") return "suspended";
+  if (status === "published") return "highlight";
+  return undefined;
 }
 
 function ReportRow({ report }: { report: OpenReport }) {
@@ -111,7 +97,7 @@ function ReportRow({ report }: { report: OpenReport }) {
                 ? <a href={`/id/${report.slug}`} target="_blank" rel="noreferrer">/id/{report.slug}</a>
                 : <span>no address yet</span>}
               <span aria-hidden="true">·</span>
-              <span className={styles.badge} data-tone={status === "suspended" ? "suspended" : "pending"}>{status}</span>
+              <span className={styles.badge} data-tone={profileStatusTone(status)}>{status}</span>
             </>
           : "This Profile's account was deleted."}
       </p>
@@ -140,22 +126,13 @@ function ReportRow({ report }: { report: OpenReport }) {
 }
 
 export function AdminReports({ reports }: { reports: OpenReport[] | null }) {
-  const router = useRouter();
   if (reports === null) {
-    return (
-      <div className={styles.page}>
-        <Heading />
-        <div className={styles.errorPanel}>
-          <p role="alert">Could not load Abuse Reports. Try again in a moment.</p>
-          <button type="button" className={styles.secondary} onClick={() => router.refresh()}>Try again</button>
-        </div>
-      </div>
-    );
+    return <AdminLoadError title={TITLE} lead={LEAD} message="Could not load Abuse Reports. Try again in a moment." />;
   }
   if (reports.length === 0) {
     return (
       <div className={styles.page}>
-        <Heading />
+        <AdminHeading title={TITLE} lead={LEAD} />
         <div className={styles.emptyPanel}>
           <p>No open Abuse Reports.</p>
         </div>
@@ -164,7 +141,7 @@ export function AdminReports({ reports }: { reports: OpenReport[] | null }) {
   }
   return (
     <div className={styles.page}>
-      <Heading />
+      <AdminHeading title={TITLE} lead={LEAD} />
       <ul className={styles.list}>{reports.map((report) => <ReportRow key={report.id} report={report} />)}</ul>
     </div>
   );

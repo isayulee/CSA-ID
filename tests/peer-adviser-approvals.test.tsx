@@ -65,5 +65,39 @@ describe("Peer Adviser approvals screen", () => {
     );
     expect(refresh).toHaveBeenCalledOnce();
   });
+
+  it("disables only the form in flight and allows another enabled form to submit", async () => {
+    let finishFirst!: () => void;
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (String(init?.body).includes("u-una")) {
+        return new Promise<Response>((resolve) => {
+          finishFirst = () => resolve(Response.json({ ok: true }, { status: 200 }));
+        });
+      }
+      return Promise.resolve(Response.json({ ok: true }, { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PeerAdviserApprovals approvals={{
+      ...populatedApprovals,
+      unapprovedUsers: [
+        { id: "u-una", name: "Una Cruz", email: "una@example.test" },
+        { id: "u-bo", name: "Bo Lim", email: "bo@example.test" },
+      ],
+    }} />);
+
+    const unaButton = screen.getByRole("button", { name: "Approve Una Cruz" });
+    const boButton = screen.getByRole("button", { name: "Approve Bo Lim" });
+    fireEvent.click(unaButton);
+
+    expect(screen.getByRole("status").textContent).toBe("Saving changes…");
+    expect(unaButton.closest("fieldset")?.hasAttribute("disabled")).toBe(true);
+    expect(boButton.closest("fieldset")?.hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(boButton);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    finishFirst();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Approved Una Cruz as a Peer Adviser."));
+  });
 });
 

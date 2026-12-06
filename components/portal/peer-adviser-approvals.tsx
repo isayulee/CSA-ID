@@ -3,15 +3,33 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import type { PeerAdviserApprovals as Approvals } from "@/lib/portal/peer-advisers";
+import { AdminHeading, AdminLoadError, AdminLoadingSkeleton } from "./admin-states";
 import styles from "./admin.module.css";
 
 type UnapprovedUser = Approvals["unapprovedUsers"][number];
 type ApprovedPeerAdviser = Approvals["advisers"][number];
 type Course = Approvals["courses"][number];
 
+const TITLE = "Peer Adviser approvals";
+const LEAD = "Approve Peer Advisers, manage Campus and Officer positions, and keep the Campus and Course lists tidy. Every change is recorded in the audit log.";
 const FAILED = "The change could not be saved. Try again.";
 
 type AdminAction = `peer-advisers/${"approve" | "revoke" | "campus" | "officer" | "student-assistant"}` | `courses/${"update" | "merge" | "delete"}` | "campuses";
+
+type FormKey =
+  | `approve:${string}`
+  | `adviser:${string}`
+  | "campus:add"
+  | "course:merge"
+  | `course:${string}`
+  | `course:delete:${string}`;
+
+type FieldErrorKey =
+  | `remove-assistant:${string}`
+  | `revoke:${string}`
+  | `order:${string}`
+  | "merge"
+  | `delete:${string}`;
 
 /** Posts one Administrator action; throws with the server's message when it fails. */
 async function post(action: AdminAction, body: object) {
@@ -26,50 +44,22 @@ async function post(action: AdminAction, body: object) {
   throw new Error(result.error || FAILED);
 }
 
-function Heading() {
-  return <header className={styles.heading}>
-    <h1>Peer Adviser approvals</h1>
-    <p>Approve Peer Advisers, manage Campus and Officer positions, and keep the Campus and Course lists tidy. Every change is recorded in the audit log.</p>
-  </header>;
-}
-
 /** Shown while the approvals screen loads; the heading stays put so the page does not jump. */
 export function PeerAdviserApprovalsLoading() {
-  return <div className={styles.page}>
-    <Heading />
-    <p role="status" className={styles.loadingStatus}>Loading Peer Adviser approvals…</p>
-    <div className={styles.skeletonList} aria-hidden="true">
-      <div className={styles.skeletonCard}>
-        <span className={styles.skeletonHeading} />
-        <span className={styles.skeletonLine} />
-        <span className={styles.skeletonControl} />
-      </div>
-      <div className={styles.skeletonCard}>
-        <span className={styles.skeletonHeading} />
-        <span className={styles.skeletonLine} />
-        <span className={styles.skeletonControl} />
-      </div>
-    </div>
-  </div>;
+  return <AdminLoadingSkeleton title={TITLE} lead={LEAD} status="Loading Peer Adviser approvals…" />;
 }
 
 export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | null }) {
   const router = useRouter();
-  const submitting = useRef(false);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const inFlightRef = useRef(new Set<FormKey>());
+  const [inFlight, setInFlight] = useState<ReadonlySet<FormKey>>(() => new Set());
   const [outcome, setOutcome] = useState<{ text: string; failed: boolean } | null>(null);
-  const [fieldError, setFieldError] = useState<{ key: string; message: string } | null>(null);
+  const [fieldError, setFieldError] = useState<{ key: FieldErrorKey; message: string } | null>(null);
   const [removingAssistant, setRemovingAssistant] = useState<string | null>(null);
   const [merge, setMerge] = useState({ from: "", into: "" });
 
   if (approvals === null) {
-    return <div className={styles.page}>
-      <Heading />
-      <div className={styles.errorPanel}>
-        <p role="alert">Could not load Peer Adviser approvals. Try again in a moment.</p>
-        <button type="button" className={styles.secondary} onClick={() => router.refresh()}>Try again</button>
-      </div>
-    </div>;
+    return <AdminLoadError title={TITLE} lead={LEAD} message="Could not load Peer Adviser approvals. Try again in a moment." />;
   }
 
   const { unapprovedUsers, advisers, campuses, courses } = approvals;
@@ -78,10 +68,10 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
   const mergeFrom = listed(merge.from);
   const mergeInto = listed(merge.into);
 
-  async function submit(key: string, run: () => Promise<string>) {
-    if (submitting.current) return;
-    submitting.current = true;
-    setActiveKey(key);
+  async function submit(key: FormKey, run: () => Promise<string>) {
+    if (inFlightRef.current.has(key)) return;
+    inFlightRef.current.add(key);
+    setInFlight((current) => new Set(current).add(key));
     setFieldError(null);
     setOutcome(null);
     try {
@@ -89,8 +79,12 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
     } catch (failure) {
       setOutcome({ text: failure instanceof Error ? failure.message : FAILED, failed: true });
     } finally {
-      submitting.current = false;
-      setActiveKey(null);
+      inFlightRef.current.delete(key);
+      setInFlight((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
       router.refresh();
     }
   }
@@ -237,10 +231,10 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
   }
 
   return <div className={styles.page}>
-    <Heading />
+    <AdminHeading title={TITLE} lead={LEAD} />
     {/* Sticky, so the result stays in view after acting on a form further down the list. */}
     <div className={styles.stickyStatus}>
-      <p role="status" className={styles.statusBanner}>{activeKey !== null ? "Saving changes…" : outcome && !outcome.failed ? outcome.text : ""}</p>
+      <p role="status" className={styles.statusBanner}>{inFlight.size > 0 ? "Saving changes…" : outcome && !outcome.failed ? outcome.text : ""}</p>
       <p role="alert" className={styles.alertBanner}>{outcome?.failed ? outcome.text : ""}</p>
     </div>
     {campuses.length === 0 && <p className={styles.callout}>Add a Campus before approving Peer Advisers.</p>}
@@ -254,7 +248,7 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
         ? <div className={styles.emptyPanel}><p>No Users awaiting approval.</p></div>
         : <div className={styles.stack}>
           {unapprovedUsers.map((person) => <form className={styles.panel} key={person.id} onSubmit={(event) => approve(event, person)}>
-            <fieldset className={styles.fieldset} disabled={activeKey === `approve:${person.id}`}>
+            <fieldset className={styles.fieldset} disabled={inFlight.has(`approve:${person.id}`)}>
               <legend>{person.name} <small>{person.email}</small></legend>
               <div className={styles.inlineForm}>
                 {campusField()}
@@ -274,7 +268,7 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
         ? <div className={styles.emptyPanel}><p>No approved Peer Advisers.</p></div>
         : <div className={styles.stack}>
           {advisers.map((adviser) => <form key={adviser.id} className={styles.panel} onSubmit={(event) => update(event, adviser)}>
-            <fieldset className={styles.fieldset} disabled={activeKey === `adviser:${adviser.id}`}>
+            <fieldset className={styles.fieldset} disabled={inFlight.has(`adviser:${adviser.id}`)}>
               <legend>{adviser.name} <small>{adviser.email}</small></legend>
               <div className={styles.formGrid}>
                 {campusField(adviser.campusId)}
@@ -333,7 +327,7 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
       </div>
       {campuses.length > 0 && <ul className={styles.campusList}>{campuses.map((campus) => <li key={campus.id}>{campus.name} <small>{campus.id}</small></li>)}</ul>}
       <form className={styles.panel} onSubmit={addCampus}>
-        <fieldset className={styles.fieldset} disabled={activeKey === "campus:add"}>
+        <fieldset className={styles.fieldset} disabled={inFlight.has("campus:add")}>
           <legend>Add a Campus</legend>
           <div className={styles.formGrid}>
             <label className={styles.field}>Campus name<input name="name" required maxLength={64} /></label>
@@ -352,7 +346,7 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
       </div>
       {courses.length === 0 && <div className={styles.emptyPanel}><p>No Courses yet. Peer Advisers add Courses from Settings.</p></div>}
       {courses.length > 1 && <form className={styles.panel} onSubmit={mergeCourse} noValidate>
-        <fieldset className={styles.fieldset} disabled={activeKey === "course:merge"}>
+        <fieldset className={styles.fieldset} disabled={inFlight.has("course:merge")}>
           <legend>Merge a duplicate Course</legend>
           <p id="merge-hint" className={styles.hint}>Merging moves the duplicate&apos;s Peer Advisers, Teaching Kits and Advising Requests to the Course you keep, then removes the duplicate.</p>
           <div className={styles.formGrid}>
@@ -379,7 +373,7 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
       {courses.length > 0 && <div className={styles.stack}>
         {courses.map((course) => <section key={course.code} className={styles.panel} aria-label={`${course.code} ${course.title}`}>
           <form onSubmit={(event) => updateCourse(event, course)}>
-            <fieldset className={styles.fieldset} disabled={activeKey === `course:${course.code}`}>
+            <fieldset className={styles.fieldset} disabled={inFlight.has(`course:${course.code}`)}>
               <legend>{course.code} <small>{course.title}</small></legend>
               <div className={styles.formGrid}>
                 <label className={styles.field}>Course code<input name="code" defaultValue={course.code} required maxLength={64} /></label>
@@ -392,7 +386,7 @@ export function PeerAdviserApprovals({ approvals }: { approvals: Approvals | nul
             <summary>Delete {course.code}</summary>
             <div className={styles.disclosureBody}>
               <form onSubmit={(event) => deleteCourse(event, course)} noValidate>
-                <fieldset className={styles.fieldset} disabled={activeKey === `course:delete:${course.code}`}>
+                <fieldset className={styles.fieldset} disabled={inFlight.has(`course:delete:${course.code}`)}>
                   <p id={`delete-${course.code}`}>Only a Course nothing uses can be deleted. Merge a Course that is in use instead.</p>
                   <label className={styles.field}>Reason for deleting {course.code}<input name="reason" maxLength={1000} /></label>
                   {fieldError?.key === `delete:${course.code}` && <p role="alert" className={styles.fieldAlert}>{fieldError.message}</p>}
