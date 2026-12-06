@@ -40,7 +40,7 @@ export function TasksProjects({ projects, projectManagement }: {
       <h2 id="task-projects">Projects</h2>
       {projectManagement && <CreateProject candidates={projectManagement.candidates} />}
       <div id="task-project-list" className={styles.projectList}>
-        {projects.length === 0 && <p>You have no Projects yet.</p>}
+        {projects.length === 0 && <p className={styles.empty} role="status">You have no Projects yet.</p>}
         {projects.map((project) => <section className={styles.project} key={project.id}>
           <h3>{project.name}</h3>
           {projectManagement && <EditProject
@@ -53,7 +53,7 @@ export function TasksProjects({ projects, projectManagement }: {
               const accessibleName = isDefaultName ? label : `${label} in ${project.name}`;
               return <li className={styles.boardRow} key={board.id}>
                 <Link href={`/portal/tasks/${encodeURIComponent(board.id)}`}
-                  aria-label={isDefaultName ? undefined : accessibleName}>{label}</Link>
+                  aria-label={isDefaultName ? undefined : accessibleName}>{label} <span aria-hidden="true">→</span></Link>
                 {editing && project.manage && project.boards.length > 1 && <div className={styles.controls}>
                   <button disabled={busy || index === 0} aria-label={`Move Board up, ${accessibleName}`}
                     onClick={() => moveBoard(project.boards.map((item) => item.id), index, label, -1)}>Move Board up</button>
@@ -220,6 +220,10 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropColumn, setDropColumn] = useState<string | null>(null);
   const { boardElement, capture } = useTaskMotion(columns);
+  const [focusView, setFocusView] = useState(false);
+  const [activeColumn, setActiveColumn] = useState<string>();
+  const focusedId = columns.find(({ id }) => id === activeColumn)?.id ?? columns[0]?.id;
+
   function endDrag() {
     dragTask.current = null;
     setDragging(null);
@@ -268,10 +272,18 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
       </div>}
       {(board.archived || project.archived) && <p>{project.archived ? "Archived Project" : "Archived Board"}</p>}
     </header>
-    {columns.length ? <div className={styles.board} ref={boardElement} role="region" aria-label="Board Columns" tabIndex={0} onDragLeave={(event) => {
+    {columns.length > 0 && <div className={styles.views} role="group" aria-label="Board layout">
+      <button type="button" aria-pressed={!focusView} onClick={() => setFocusView(false)}>Board view</button>
+      <button type="button" aria-pressed={focusView} onClick={() => setFocusView(true)}>Focus view</button>
+    </div>}
+    {focusView && columns.length > 0 && <div className={styles.views} role="group" aria-label="Columns">
+      {columns.map((column) => <button type="button" key={column.id} aria-pressed={focusedId === column.id}
+        onClick={() => setActiveColumn(column.id)}>{column.name}</button>)}
+    </div>}
+    {columns.length ? <div className={focusView ? styles.focusBoard : styles.board} ref={boardElement} role="region" aria-label="Board Columns" tabIndex={0} onDragLeave={(event) => {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropColumn(null);
     }}>
-      {columns.map((column, index) => <section className={styles.column} key={column.id} aria-labelledby={`column-${column.id}`}
+      {columns.map((column, index) => (!focusView || column.id === focusedId) && <section className={styles.column} key={column.id} aria-labelledby={`column-${column.id}`}
         data-drop-target={dropColumn === column.id || undefined}
         onDragOver={(event) => {
           if (!dragTask.current || busy) return;
@@ -280,7 +292,10 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
           setDropColumn(column.id);
         }}
         onDrop={(event) => drop(event, column.id, column.tasks.filter(({ id }) => id !== dragTask.current?.task.id).at(-1)?.id ?? null)}>
-        <h2 id={`column-${column.id}`}>{column.name}</h2>
+        <header className={styles.columnHeading}>
+          <h2 id={`column-${column.id}`}>{column.name}</h2>
+          <span aria-label={`${column.tasks.length} Tasks`}>{column.tasks.length}</span>
+        </header>
         {column.isDone && <small>Done Column</small>}
         {manage && <details className={`${styles.iconDisclosure} ${styles.columnEditor}`}>
           <summary aria-label={`Edit Column: ${column.name}`} title={`Edit Column: ${column.name}`}>
@@ -344,6 +359,6 @@ export function TasksBoard({ data, viewerId, assignees }: { data: BoardData; vie
           })}
         </ul> : <p>No Tasks in this Column.</p>}
       </section>)}
-    </div> : <p>No Columns on this Board.</p>}
+    </div> : <p className={styles.empty} role="status">No Columns on this Board.</p>}
   </div>;
 }

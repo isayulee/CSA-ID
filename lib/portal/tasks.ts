@@ -200,8 +200,12 @@ export async function taskAssigneeOptions(db: PortalDb, projectId: string) {
 
 export async function loadBoard(db: PortalDb, actor: PortalActor, boardId: string) {
   const context = await boardContext(db, actor, boardId);
-  if (!context) return null;
+  return context ? loadAccessibleBoard(db, context) : null;
+}
+
+export async function loadAccessibleBoard(db: PortalDb, context: NonNullable<Awaited<ReturnType<typeof boardContext>>>) {
   const { board, access } = context;
+  const boardId = board.id;
 
   const [columnRows, taskRows, assigneeRows] = await db.batch([
     db.select({ id: boardColumns.id, name: boardColumns.name, position: boardColumns.position, isDone: boardColumns.isDone })

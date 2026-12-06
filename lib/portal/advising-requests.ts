@@ -340,7 +340,7 @@ export async function addAdvisingNote(db: PortalDb, actor: PortalActor, raw: unk
  * Both statements require the target's `peer_advisers` row, so a racing revocation writes neither.
  */
 export async function assignAdvisingRequest({ db, adminSubs }: PortalAdminDeps, actor: Actor, raw: unknown): Promise<PortalResult> {
-  if (!isAdministrator(actor, adminSubs)) return portalFail(401, "Unauthorized");
+  if (!isAdministrator(actor, adminSubs)) return portalFail(403, "Forbidden");
   const parsed = assignInput.safeParse(raw);
   if (!parsed.success) return portalFail(400, "Choose an Advising Request and a Peer Adviser");
   const { requestId: id, userId } = parsed.data;
