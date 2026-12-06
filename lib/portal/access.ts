@@ -114,13 +114,9 @@ export function runPortalAdminAction(
 }
 
 /** Like `runPortalAdminAction`, but a signed-in User who is not on the allowlist gets a 403, still before their body is parsed. */
-export function runForbiddingPortalAdminAction(
-  request: Request,
-  action: PortalAdminAction,
-  { maxBytes = 4096 }: { maxBytes?: number } = {},
-) {
+export function runForbiddingPortalAdminAction(request: Request, action: PortalAdminAction) {
   return runMutation(request, getCurrentAccount, (account, raw) => performPortalAdminAction(action, account.user, raw), {
-    maxBytes,
+    maxBytes: 4096,
     authorize: (account) => isAdministrator(account.user, getBindings().ADMIN_GOOGLE_SUBS),
   });
 }
