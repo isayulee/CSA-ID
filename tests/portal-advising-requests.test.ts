@@ -203,13 +203,20 @@ describe("claiming", () => {
     expect(await t.db.select().from(adminAuditLog)).toHaveLength(before);
   });
 
-  it("returns 403 for a non-Administrator assign and 401 with no Session, without changing D1", async () => {
+  it("returns 403 for a non-Administrator assign and 401 with no Session before body parsing, without changing D1", async () => {
     const id = await seedRequest();
+    const rawAssign = (body: string) =>
+      call(assignRoute.POST(new Request(`${ORIGIN}/api/admin/advising-requests/assign`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body })));
+    const oversized = JSON.stringify({ requestId: id, userId: "a".repeat(5000) });
     await signIn("amy");
     expect((await assign(id, "amy")).status).toBe(403);
+    expect((await rawAssign("{")).status).toBe(403);
+    expect((await rawAssign(oversized)).status).toBe(403);
     expect((await assignAdvisingRequest({ db: t.db, adminSubs: "sub-admin" }, { id: "amy", googleSub: "sub-amy" }, { requestId: id, userId: "amy" })).status).toBe(403);
     await signIn(null);
     expect((await assign(id, "amy")).status).toBe(401);
+    expect((await rawAssign("{")).status).toBe(401);
+    expect((await rawAssign(oversized)).status).toBe(401);
     expect((await requestRow(id)).claimedByUserId).toBeNull();
     expect(await t.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, id))).toEqual([]);
   });
