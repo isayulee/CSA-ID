@@ -143,11 +143,11 @@ describe("an open Advising Request", () => {
 
     await signIn("admin");
     expect((await loadScheduler({ request: makati })).assignees).toEqual([
-      { userId: "amy", name: "amy name", sameCampus: false },
-      { userId: "cara", name: "cara name", sameCampus: true },
+      { userId: "cara", name: "cara name", group: "campus" },
+      { userId: "amy", name: "amy name", group: "other" },
     ]);
-    expect((await loadScheduler({ request: noCampus })).assignees.map((a) => [a.userId, a.sameCampus])).toEqual([
-      ["amy", false], ["ben", false], ["cara", false],
+    expect((await loadScheduler({ request: noCampus })).assignees.map((a) => [a.userId, a.group])).toEqual([
+      ["amy", "other"], ["ben", "other"], ["cara", "other"],
     ]);
     expect((await loadScheduler({})).assignees).toEqual([]);
   });
@@ -240,5 +240,35 @@ describe("Matching on an open Advising Request (§14.6)", () => {
       await signIn(viewer);
       expect((await loadScheduler({ request: claimed })).matching).toBeNull();
     }
+  });
+
+  it("lists Matching suggestions first in the assign picker, then same-campus, then other campuses (#217)", async () => {
+    await seedUser("dan", true);
+    const open = await withSlots();
+    await signIn("admin");
+
+    const { assignees } = await loadScheduler({ request: open });
+    const makatiIds = (await t.db.select({ userId: peerAdvisers.userId }).from(peerAdvisers).where(eq(peerAdvisers.campusId, "makati")))
+      .map(({ userId }) => userId)
+      .sort();
+    expect(makatiIds).toContain("cal");
+
+    expect(assignees).toEqual([
+      { userId: "ben", name: "ben name", group: "suggested" },
+      { userId: "amy", name: "amy name", group: "suggested" },
+      { userId: "dan", name: "dan name", group: "campus" },
+      ...makatiIds.map((userId) => ({ userId, name: `${userId} name`, group: "other" as const })),
+    ]);
+    expect(new Set(assignees.map((a) => a.userId)).size).toBe(assignees.length);
+
+    const claimed = await withSlots({ claimedByUserId: "ben", claimedAt: 1 });
+    const claimedAssignees = (await loadScheduler({ request: claimed })).assignees;
+    expect(claimedAssignees.some((a) => a.group === "suggested")).toBe(false);
+    expect(claimedAssignees.some((a) => a.userId === "ben")).toBe(false);
+    expect(claimedAssignees).toEqual([
+      { userId: "amy", name: "amy name", group: "campus" },
+      { userId: "dan", name: "dan name", group: "campus" },
+      ...makatiIds.map((userId) => ({ userId, name: `${userId} name`, group: "other" as const })),
+    ]);
   });
 });
