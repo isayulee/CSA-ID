@@ -242,8 +242,8 @@ describe("Scheduler Manage view", () => {
       requestId: "req-open",
       selected: openSelected,
       assignees: [
-        { userId: "pa-1", name: "Alex Santos", sameCampus: true },
-        { userId: "pa-2", name: "Ren Mendoza", sameCampus: false },
+        { userId: "pa-1", name: "Alex Santos", group: "campus" },
+        { userId: "pa-2", name: "Ren Mendoza", group: "other" },
       ],
     })} />);
 
@@ -259,6 +259,89 @@ describe("Scheduler Manage view", () => {
       }),
     ));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  });
+
+  it("groups assign picker options into Suggested Peer Advisers, campus, and other campuses with fallbacks (#217)", () => {
+    const renderAssign = (assignees: SchedulerData["assignees"]) => render(<Scheduler data={manageData({
+      viewer: { userId: "admin-1", isPeerAdviser: false, isAdministrator: true },
+      requestId: "req-open",
+      selected: openSelected,
+      assignees,
+    })} />);
+
+    const readGroups = () => {
+      const select = screen.getByLabelText("Assign to");
+      const optgroups = Array.from(select.querySelectorAll("optgroup")).map((group) => ({
+        label: group.getAttribute("label"),
+        options: Array.from(group.querySelectorAll("option")).map((opt) => ({
+          value: opt.getAttribute("value"),
+          text: opt.textContent,
+        })),
+      }));
+      const allValues = Array.from(select.querySelectorAll("option"))
+        .map((opt) => opt.getAttribute("value"))
+        .filter((value) => value !== "");
+      return { optgroups, allValues };
+    };
+
+    // All three groups present; suggested keeps rank order (pa-3 ahead of pa-1).
+    renderAssign([
+      { userId: "pa-3", name: "Zoe Reyes", group: "suggested" },
+      { userId: "pa-1", name: "Alex Santos", group: "suggested" },
+      { userId: "pa-4", name: "Dan Cruz", group: "campus" },
+      { userId: "pa-2", name: "Ren Mendoza", group: "other" },
+    ]);
+    let snapshot = readGroups();
+    expect(snapshot.optgroups).toEqual([
+      {
+        label: "Suggested Peer Advisers",
+        options: [
+          { value: "pa-3", text: "Zoe Reyes" },
+          { value: "pa-1", text: "Alex Santos" },
+        ],
+      },
+      {
+        label: "On this request's campus",
+        options: [{ value: "pa-4", text: "Dan Cruz" }],
+      },
+      {
+        label: "Other campuses",
+        options: [{ value: "pa-2", text: "Ren Mendoza" }],
+      },
+    ]);
+    expect(new Set(snapshot.allValues).size).toBe(snapshot.allValues.length);
+    cleanup();
+
+    // (a) All same-campus Peer Advisers are suggested: no empty campus optgroup.
+    renderAssign([
+      { userId: "pa-3", name: "Zoe Reyes", group: "suggested" },
+      { userId: "pa-2", name: "Ren Mendoza", group: "other" },
+    ]);
+    expect(readGroups().optgroups).toEqual([
+      { label: "Suggested Peer Advisers", options: [{ value: "pa-3", text: "Zoe Reyes" }] },
+      { label: "Other campuses", options: [{ value: "pa-2", text: "Ren Mendoza" }] },
+    ]);
+    cleanup();
+
+    // (b) No suggestions: only campus groups.
+    renderAssign([
+      { userId: "pa-1", name: "Alex Santos", group: "campus" },
+      { userId: "pa-2", name: "Ren Mendoza", group: "other" },
+    ]);
+    expect(readGroups().optgroups).toEqual([
+      { label: "On this request's campus", options: [{ value: "pa-1", text: "Alex Santos" }] },
+      { label: "Other campuses", options: [{ value: "pa-2", text: "Ren Mendoza" }] },
+    ]);
+    cleanup();
+
+    // (c) All assignees are "other": flat options directly in <select>, no <optgroup>.
+    renderAssign([
+      { userId: "pa-1", name: "Alex Santos", group: "other" },
+      { userId: "pa-2", name: "Ren Mendoza", group: "other" },
+    ]);
+    snapshot = readGroups();
+    expect(snapshot.optgroups).toEqual([]);
+    expect(snapshot.allValues).toEqual(["pa-1", "pa-2"]);
   });
 
   it("distinguishes empty, filtered-empty, and filter-error states", () => {
