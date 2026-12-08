@@ -7,6 +7,7 @@ import {
   advisingRequests,
   courses,
   kitVersions,
+  peerAdvisers,
   profiles,
   publishedProfiles,
   reservedSlugs,
@@ -20,6 +21,7 @@ import {
   DEV_CANARIES,
   DEV_IDS,
   DEV_PRINCIPALS,
+  DEV_PRINCIPALS_BY_ID,
   type SignedInPrincipalId,
 } from "@/lib/dev/principals";
 import { listProjects, projectAccess } from "@/lib/portal/tasks";
@@ -69,10 +71,15 @@ describe("dev fixtures (#285)", () => {
     const second = await seedDevFixtures(t.db);
 
     expect(second).toEqual(first);
-    expect(DEV_PRINCIPALS).toHaveLength(8);
+    expect(DEV_PRINCIPALS).toHaveLength(9);
 
     const seededUsers = await t.db.select().from(users);
-    expect(seededUsers).toHaveLength(7);
+    expect(seededUsers).toHaveLength(8);
+    const adviserRows = await t.db
+      .select()
+      .from(peerAdvisers)
+      .where(eq(peerAdvisers.userId, DEV_IDS.users["administrator-peer-adviser"]));
+    expect(adviserRows).toHaveLength(1);
 
     const [draftProfile] = await t.db
       .select()
@@ -136,7 +143,7 @@ describe("dev fixtures (#285)", () => {
       .where(eq(abuseReports.id, DEV_IDS.abuseReport));
     await t.db.insert(adminAuditLog).values({
       id: "audit-entry-before-reset",
-      actorGoogleSub: DEV_ADMIN_GOOGLE_SUBS,
+      actorGoogleSub: DEV_PRINCIPALS_BY_ID.administrator.googleSub!,
       action: "resolve_report",
       targetType: "abuse_report",
       targetId: DEV_IDS.abuseReport,
@@ -241,22 +248,22 @@ describe("dev fixtures (#285)", () => {
     const adminAccess = await projectAccess(t.db, adminActor!, DEV_IDS.projectA);
     expect(adminAccess).not.toBeNull();
     expect(adminAccess?.manage).toBe(true);
+
+    const adminAdviserUser = await signInAs("administrator-peer-adviser");
+    expect(isAdministrator(adminAdviserUser, DEV_ADMIN_GOOGLE_SUBS)).toBe(true);
+    const adminAdviserActor = await requirePeerAdviser();
+    expect(adminAdviserActor).toMatchObject({ isPeerAdviser: true, isAdministrator: true });
   });
 
-  it("throws from assertDevFixtureEnvironment() when NODE_ENV is production and VITEST is unset", () => {
-    const previousNodeEnv = process.env.NODE_ENV;
-    const previousVitest = process.env.VITEST;
+  it.each([undefined, "production"])("refuses to run outside Vitest when NODE_ENV is %s", async (nodeEnv) => {
+    vi.stubEnv("VITEST", undefined);
+    vi.stubEnv("NODE_ENV", nodeEnv);
     try {
-      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
-      delete process.env.VITEST;
       expect(() => assertDevFixtureEnvironment()).toThrow(/development|Vitest/i);
+      await expect(seedDevFixtures(t.db)).rejects.toThrow(/development|Vitest/i);
+      await expect(resetDevFixtures(t.db)).rejects.toThrow(/development|Vitest/i);
     } finally {
-      (process.env as Record<string, string | undefined>).NODE_ENV = previousNodeEnv;
-      if (previousVitest === undefined) {
-        delete process.env.VITEST;
-      } else {
-        process.env.VITEST = previousVitest;
-      }
+      vi.unstubAllEnvs();
     }
   });
 });

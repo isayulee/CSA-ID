@@ -14,7 +14,8 @@ export type PrincipalId =
   | "peer-adviser"
   | "peer-adviser-outsider"
   | "student-assistant"
-  | "administrator";
+  | "administrator"
+  | "administrator-peer-adviser";
 
 export type SignedInPrincipalId = Exclude<PrincipalId, "signed-out">;
 
@@ -35,7 +36,9 @@ export type DevPrincipal = {
   campusId: "intramuros" | "makati" | null;
 };
 
-export const DEV_ADMIN_GOOGLE_SUBS = `${DEV_GOOGLE_SUB_PREFIX}administrator` as const;
+/** Value for local `ADMIN_GOOGLE_SUBS`: every fixture Administrator, comma-separated. */
+export const DEV_ADMIN_GOOGLE_SUBS =
+  `${DEV_GOOGLE_SUB_PREFIX}administrator,${DEV_GOOGLE_SUB_PREFIX}administrator-peer-adviser` as const;
 
 export const DEV_CANARIES = {
   userDraftBio: "CANARY_USER_DRAFT_PRIVATE_BIO_7f3a1c",
@@ -53,6 +56,7 @@ export const DEV_IDS = {
     "peer-adviser-outsider": "dev-user-peer-adviser-outsider",
     "student-assistant": "dev-user-student-assistant",
     administrator: "dev-user-administrator",
+    "administrator-peer-adviser": "dev-user-administrator-peer-adviser",
   },
   profiles: {
     "user-draft": "dev-profile-user-draft",
@@ -62,6 +66,7 @@ export const DEV_IDS = {
     "peer-adviser-outsider": "dev-profile-peer-adviser-outsider",
     "student-assistant": "dev-profile-student-assistant",
     administrator: "dev-profile-administrator",
+    "administrator-peer-adviser": "dev-profile-administrator-peer-adviser",
   },
   courseCode: "CS101",
   projectA: "dev-project-a",
@@ -199,7 +204,7 @@ export const DEV_PRINCIPALS: readonly DevPrincipal[] = [
     id: "administrator",
     label: "Administrator",
     description: "Allowlisted Administrator with no peer_advisers row; full /admin/* and Project manage rights.",
-    googleSub: DEV_ADMIN_GOOGLE_SUBS,
+    googleSub: `${DEV_GOOGLE_SUB_PREFIX}administrator`,
     email: "administrator@dev.csa.example",
     name: "Avery Admin",
     profileStatus: "draft",
@@ -210,6 +215,22 @@ export const DEV_PRINCIPALS: readonly DevPrincipal[] = [
     officerPosition: null,
     officerOrder: null,
     campusId: null,
+  },
+  {
+    id: "administrator-peer-adviser",
+    label: "Administrator + Peer Adviser",
+    description: "Allowlisted Administrator who is also an approved Peer Adviser (Intramuros), outside Project A.",
+    googleSub: `${DEV_GOOGLE_SUB_PREFIX}administrator-peer-adviser`,
+    email: "administrator-peer-adviser@dev.csa.example",
+    name: "Alma Adviser-Admin",
+    profileStatus: "draft",
+    slug: null,
+    isPeerAdviser: true,
+    isAdministrator: true,
+    isStudentAssistant: false,
+    officerPosition: null,
+    officerOrder: null,
+    campusId: "intramuros",
   },
 ] as const;
 
