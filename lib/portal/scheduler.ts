@@ -22,17 +22,38 @@ function filtersFrom(query: SchedulerQuery) {
   return filters;
 }
 
+export type AssigneeGroup = "suggested" | "campus" | "other";
+export type Assignee = { userId: string; name: string | null; group: AssigneeGroup };
+
 /**
- * The Peer Advisers an Administrator may assign the opened request to (#193): everyone but its current claimant,
- * by name, each marked when on the request's Campus.
+ * The Peer Advisers an Administrator may assign the opened request to (#193, #217): everyone but its current claimant,
+ * grouped into Matching suggestions (in rank order), remaining Peer Advisers on the request's Campus, and other Campuses.
  */
 function assigneesFor(
   request: { campusId: string | null; claimant: { userId: string } | null },
   peerAdviserRows: { userId: string; name: string | null; campusId: string }[],
-) {
-  return peerAdviserRows
-    .filter(({ userId }) => userId !== request.claimant?.userId)
-    .map(({ userId, name, campusId }) => ({ userId, name, sameCampus: campusId === request.campusId }));
+  matching: MatchingSuggestions | null,
+): Assignee[] {
+  const eligible = peerAdviserRows.filter(({ userId }) => userId !== request.claimant?.userId);
+  const byId = new Map(eligible.map((row) => [row.userId, row]));
+  const seen = new Set<string>();
+  const suggested: Assignee[] = [];
+  if (matching?.ok) {
+    for (const { userId } of matching.suggestions) {
+      const row = byId.get(userId);
+      if (!row || seen.has(userId)) continue;
+      seen.add(userId);
+      suggested.push({ userId: row.userId, name: row.name, group: "suggested" });
+    }
+  }
+  const campus: Assignee[] = [];
+  const other: Assignee[] = [];
+  for (const row of eligible) {
+    if (seen.has(row.userId)) continue;
+    const group: AssigneeGroup = row.campusId === request.campusId ? "campus" : "other";
+    (group === "campus" ? campus : other).push({ userId: row.userId, name: row.name, group });
+  }
+  return [...suggested, ...campus, ...other];
 }
 
 type MatchableRequest = Extract<OpenedAdvisingRequest, { slots: unknown }>;
@@ -91,7 +112,7 @@ export async function loadScheduler(query: SchedulerQuery) {
     viewer: { userId: actor.user.id, isPeerAdviser: actor.isPeerAdviser, isAdministrator: actor.isAdministrator },
     filters,
     options: { courses: courseOptions, campuses: campusOptions, claimants: peerAdviserRows.map(({ userId, name }) => ({ userId, name })) },
-    assignees: actor.isAdministrator && selected ? assigneesFor(selected, peerAdviserRows) : [],
+    assignees: actor.isAdministrator && selected ? assigneesFor(selected, peerAdviserRows, matching) : [],
     requests: found?.requests ?? [],
     hasMore: found?.hasMore ?? false,
     filterError: found ? null : LIST_FILTER_ERROR,

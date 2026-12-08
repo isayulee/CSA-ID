@@ -46,6 +46,12 @@ describe("Kit Draft reviews screen", () => {
     expect(screen.getByText("Could not load the Kit Drafts. Reload to try again.").getAttribute("role")).toBe("alert");
   });
 
+  it("retries loading the queue when the load failed", () => {
+    render(<KitDraftReviews drafts={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("keeps the heading while loading and announces the load", () => {
     render(<KitDraftReviewsLoading />);
     expect(screen.getByRole("heading", { level: 1, name: "Kit Draft reviews" })).toBeTruthy();
@@ -71,6 +77,34 @@ describe("Kit Draft reviews screen", () => {
     expect(fetch).toHaveBeenCalledWith("/api/admin/kit-drafts/reject", expect.objectContaining({ body: JSON.stringify({ versionId: "v-1", note: "Add Week 2." }) }));
     expect(focusIsOn(screen.getByRole("status"))).toBe(true);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("announces in-flight status, labels only the active Reject button, and lets another card submit", async () => {
+    let finishFirst!: () => void;
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (String(init?.body).includes("v-1")) {
+        return new Promise<Response>((resolve) => {
+          finishFirst = () => resolve(Response.json({ ok: true }, { status: 200 }));
+        });
+      }
+      return Promise.resolve(Response.json({ ok: true }, { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<KitDraftReviews drafts={[draft({ versionId: "v-1", title: "Draft one" }), draft({ versionId: "v-2", title: "Draft two" })]} />);
+
+    fireEvent.change(within(card("Draft one")).getByRole("textbox", { name: /Note for the author/ }), { target: { value: "Needs examples." } });
+    fireEvent.click(within(card("Draft one")).getByRole("button", { name: "Reject" }));
+
+    expect(screen.getByRole("status").textContent).toBe("Saving review…");
+    expect(within(card("Draft one")).getByRole("button", { name: "Rejecting…" }).hasAttribute("disabled")).toBe(true);
+    expect(within(card("Draft one")).getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
+    expect(within(card("Draft two")).getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(within(card("Draft two")).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+    finishFirst();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Rejected “Draft one”. Its author can read your note."));
   });
 
   it("reloads the queue and shows the reason when another Administrator reviewed it first", async () => {

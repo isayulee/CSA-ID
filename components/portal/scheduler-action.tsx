@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import type { Assignee, AssigneeGroup } from "@/lib/portal/scheduler";
 import deskStyles from "./adviser-desk.module.css";
 import styles from "./scheduler.module.css";
 
@@ -72,15 +73,21 @@ export function SchedulerAction({ action, requestId }: { action: "claim" | "give
   );
 }
 
-type Assignee = { userId: string; name: string | null; sameCampus: boolean };
+const ASSIGNEE_GROUPS: readonly { group: AssigneeGroup; label: string }[] = [
+  { group: "suggested", label: "Suggested Peer Advisers" },
+  { group: "campus", label: "On this request's campus" },
+  { group: "other", label: "Other campuses" },
+];
 
 export function AssignAction({ requestId, assignees, claimantName }: { requestId: string; assignees: Assignee[]; claimantName: string | null }) {
   const { send, reload, error, stale, refreshing, busy } = useSchedulerPost("/api/admin/advising-requests/assign");
   const hintId = useId();
   const verb = claimantName ? "Reassign" : "Assign";
   const option = ({ userId, name }: Assignee) => <option key={userId} value={userId}>{name ?? "Peer Adviser without a name"}</option>;
-  const near = assignees.filter((a) => a.sameCampus);
-  const others = assignees.filter((a) => !a.sameCampus);
+  const groups = ASSIGNEE_GROUPS
+    .map(({ group, label }) => ({ group, label, items: assignees.filter((a) => a.group === group) }))
+    .filter(({ items }) => items.length > 0);
+  const useOptgroups = groups.some(({ group }) => group !== "other");
   return (
     <div>
       <h3>{verb}</h3>
@@ -98,12 +105,9 @@ export function AssignAction({ requestId, assignees, claimantName }: { requestId
             {verb} to
             <select name="userId" required defaultValue="" disabled={busy} aria-describedby={claimantName ? hintId : undefined}>
               <option value="" disabled>Choose a Peer Adviser</option>
-              {near.length ? (
-                <>
-                  <optgroup label="On this request's campus">{near.map(option)}</optgroup>
-                  {others.length > 0 && <optgroup label="Other campuses">{others.map(option)}</optgroup>}
-                </>
-              ) : others.map(option)}
+              {useOptgroups
+                ? groups.map(({ group, label, items }) => <optgroup key={group} label={label}>{items.map(option)}</optgroup>)
+                : assignees.map(option)}
             </select>
           </label>
           {claimantName && <p id={hintId} className={styles.note}>{claimantName} will no longer have this request.</p>}

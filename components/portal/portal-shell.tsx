@@ -18,6 +18,7 @@ const navigation = [
 const administration = [
   { area: "peer-advisers", href: "/admin/peer-advisers", label: "Peer Adviser approvals", live: true },
   { area: "kit-drafts", href: "/admin/kit-drafts", label: "Kit Draft reviews", live: true },
+  { area: "reports", href: "/admin", label: "Abuse Reports", live: true },
 ] as const;
 
 const icons = {
@@ -66,7 +67,6 @@ export function PortalShell({ area, preview, showTasks = false, showAdministrati
         </nav>
         {adminItems.length > 0 && <nav className={styles.adminNavigation} aria-label={preview ? "Administrator preview" : "Administration"}>
           {adminItems.map((item) => <Link key={item.area} href={item.href} aria-current={area === item.area ? "page" : undefined}>{item.label}</Link>)}
-          {preview && <Link href="/admin">Abuse Reports</Link>}
         </nav>}
         <AdviserDeskPattern />
       </aside>
