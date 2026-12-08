@@ -1,8 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { KitDraftReviews, KitDraftReviewsLoading } from "@/components/portal/kit-draft-reviews";
-import { PeerAdviserApprovals } from "@/components/portal/peer-adviser-approvals";
+import { PeerAdviserApprovals, PeerAdviserApprovalsLoading } from "@/components/portal/peer-adviser-approvals";
 import { PortalShell } from "@/components/portal/portal-shell";
+import type { Actor } from "@/lib/admin";
 import { getCurrentAdministrator } from "@/lib/auth/current-administrator";
 import { getBindings } from "@/lib/cloudflare";
 import { getDb } from "@/lib/db";
@@ -11,6 +12,14 @@ import { listPendingKitDrafts } from "@/lib/portal/kits";
 import { listPeerAdviserApprovals } from "@/lib/portal/peer-advisers";
 
 export const metadata = { title: "Administrator", robots: { index: false, follow: false } };
+
+async function PeerAdviserQueue({ user }: { user: Actor }) {
+  const result = await listPeerAdviserApprovals({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, user).catch((error: unknown) => {
+    console.error("Could not load Peer Adviser approvals", error);
+    return null;
+  });
+  return <PeerAdviserApprovals approvals={result?.status === 200 ? result.body : null} />;
+}
 
 async function KitDraftQueue({ actor }: { actor: PortalActor }) {
   const result = await listPendingKitDrafts(getDb(), actor).catch((error: unknown) => {
@@ -26,10 +35,8 @@ export default async function AdminScreenPage({ params }: { params: Promise<{ sc
     // Anyone who is not an Administrator, signed in or not, sees the plain 404 page.
     const account = await getCurrentAdministrator();
     if (!account) notFound();
-    const result = await listPeerAdviserApprovals({ db: getDb(), adminSubs: getBindings().ADMIN_GOOGLE_SUBS }, account.user);
-    if (result.status !== 200) notFound();
     return <PortalShell area="peer-advisers" preview={false} showTasks showAdministration>
-      <PeerAdviserApprovals {...result.body} />
+      <Suspense fallback={<PeerAdviserApprovalsLoading />}><PeerAdviserQueue user={account.user} /></Suspense>
     </PortalShell>;
   }
 
